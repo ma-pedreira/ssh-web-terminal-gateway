@@ -57,7 +57,7 @@ export function touchLastLogin(db: DatabaseSync, userId: string): void {
   db.prepare("UPDATE users SET last_login_at = datetime('now') WHERE id = ?").run(userId)
 }
 
-export async function setPassword(db: DatabaseSync, userId: string, password: string): Promise<void> {
-  const passwordHash = await hashPassword(password)
+/** Stores an already computed hash. Synchronous, so callers can pair it with other writes. */
+export function setPasswordHash(db: DatabaseSync, userId: string, passwordHash: string): void {
   db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(passwordHash, userId)
 }

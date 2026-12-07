@@ -5,6 +5,7 @@ import { getDb } from '#lib/db/client'
 import { logger } from '#lib/logger'
 import { parseCookies, SESSION_COOKIE } from '#lib/auth/cookies'
 import { isSessionActive, resolveSession } from '#lib/auth/session'
+import { onSessionsRevoked } from '#lib/auth/revocation'
 import { clientMessageSchema } from '#lib/validation/schemas'
 import * as manager from '#lib/ssh/session-manager'
 import type { SessionEvent, TerminalSink } from '#lib/ssh/session-manager'
@@ -104,6 +105,14 @@ export function attachTerminalGateway(server: Server): WebSocketServer {
       return
     }
 
+    // A sign-out or a password change elsewhere closes the socket at once,
+    // not at the next heartbeat.
+    const stopWatching = onSessionsRevoked((ended) => {
+      if (ended.has(authorized.appSessionId)) {
+        socket.close(1008, 'Your session has ended. Sign in again to resume.')
+      }
+    })
+
     let alive = true
     socket.on('pong', () => {
       alive = true
@@ -153,6 +162,7 @@ export function attachTerminalGateway(server: Server): WebSocketServer {
 
     socket.on('close', () => {
       clearInterval(heartbeat)
+      stopWatching()
       // The SSH session is not closed: it suspends and can be resumed.
       manager.detach(db, authorized.sessionId, sink)
     })

@@ -46,6 +46,12 @@ export const POST = route(async (request: Request) => {
     throw new ApiError('Incorrect username or password', 401)
   }
 
+  // Checked again with no await in between before the session is created: a
+  // password changed while this one was being verified must not let it in.
+  if (findUserWithHash(db, identifier)?.password_hash !== stored.password_hash) {
+    throw new ApiError('Incorrect username or password', 401)
+  }
+
   clearLoginAttempts(db, identifier)
   const issued = createAppSession(db, stored.id, {
     clientIp,

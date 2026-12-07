@@ -11,6 +11,7 @@ import { forgetKey, keyFor, rememberKey } from '#lib/vault/keyring'
 import { openOrCreateVault, readVault, vaultPath } from '#lib/vault/store'
 import { recallPassword, rememberPassword } from '#lib/vault/credentials'
 import { unlockVault } from '#lib/vault/vault'
+import { onSessionsRevoked } from '#lib/auth/revocation'
 import type { User } from '#types'
 
 const OLD = 'the-old-password-1'
@@ -112,6 +113,46 @@ describe('changePassword', () => {
       clientIp: null,
     })
     expect(result.vault).toBe('none')
+  })
+
+  it('announces the signed-out sessions, so their terminals close at once', async () => {
+    const current = signIn()
+    const other = signIn()
+    const seen: string[][] = []
+    const stop = onSessionsRevoked((ids) => seen.push([...ids]))
+    await changePassword(db, user, current, { currentPassword: OLD, newPassword: NEW, clientIp: null })
+    stop()
+    expect(seen).toEqual([[other]])
+  })
+
+  it('runs concurrent changes one after the other: the second needs the new password', async () => {
+    const current = signIn()
+    const first = changePassword(db, user, current, { currentPassword: OLD, newPassword: NEW, clientIp: null })
+    const second = changePassword(db, user, current, {
+      currentPassword: OLD,
+      newPassword: 'a-third-password-3',
+      clientIp: null,
+    })
+    await expect(first).resolves.toBeDefined()
+    await expect(second).rejects.toMatchObject({ status: 403 })
+    const stored = findUserWithHash(db, 'operator')
+    expect(await verifyPassword(NEW, stored?.password_hash ?? '')).toBe(true)
+  })
+
+  it('keeps the vault and the password in step when two changes race', async () => {
+    const current = signIn()
+    rememberKey(current, await openOrCreateVault(OLD))
+    rememberPassword(current, 'nas', 'host-password')
+    const results = await Promise.allSettled([
+      changePassword(db, user, current, { currentPassword: OLD, newPassword: NEW, clientIp: null }),
+      changePassword(db, user, current, { currentPassword: OLD, newPassword: 'a-third-password-3', clientIp: null }),
+    ])
+    expect(results.map((result) => result.status)).toEqual(['fulfilled', 'rejected'])
+    const vault = readVault()
+    if (!vault) throw new Error('vault missing')
+    await expect(unlockVault(vault, NEW)).resolves.toBeInstanceOf(Buffer)
+    expect(recallPassword(current, 'nas')).toBe('host-password')
+    forgetKey(current)
   })
 
   it('is recorded in the audit trail', async () => {

@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { logger } from '#lib/logger'
 import { fileMode } from '#lib/platform'
@@ -25,10 +25,27 @@ export function readVault(): Vault | null {
   return parseVault(readFileSync(path, 'utf8'))
 }
 
+/**
+ * Written to a temporary file and renamed over the old one, so a crash or a
+ * full disk never leaves half a vault. If the rename is refused (the vault
+ * arrives as a single-file bind mount, where the inode must stay), it falls
+ * back to writing in place.
+ */
 export function writeVault(vault: Vault): void {
   const path = vaultPath()
+  const text = serializeVault(vault)
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, serializeVault(vault), { mode: fileMode(0o600) })
+  const temporary = `${path}.${process.pid}.tmp`
+  try {
+    writeFileSync(temporary, text, { mode: fileMode(0o600) })
+    renameSync(temporary, path)
+  } catch (error) {
+    rmSync(temporary, { force: true })
+    logger.warn('Could not replace the vault atomically; writing it in place', {
+      error: (error as Error).message,
+    })
+    writeFileSync(path, text, { mode: fileMode(0o600) })
+  }
 }
 
 /**
