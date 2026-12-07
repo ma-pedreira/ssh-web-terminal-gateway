@@ -51,17 +51,23 @@ export function HostEditor({
     try {
       if (host) {
         const alias = String(form.get('alias') ?? host.alias).trim()
+        const path = `/api/hosts/${encodeURIComponent(host.alias)}`
         // An empty identityFile removes the directive from the block.
-        const result = await api<{ password: 'moved' | 'dropped' | 'none' }>(
-          `/api/hosts/${encodeURIComponent(host.alias)}`,
-          {
-            method: 'PATCH',
-            body: { ...fields, identityFile, ...(alias !== host.alias ? { alias } : {}) },
-          },
-        )
+        const body = { ...fields, identityFile, ...(alias !== host.alias ? { alias } : {}) }
+        type Saved = { password: 'moved' | 'dropped' | 'none' }
+        let result: Saved
+        try {
+          result = await api<Saved>(path, { method: 'PATCH', body })
+        } catch (cause) {
+          // 423: the vault is locked and the stored password cannot follow the
+          // rename. The server explains; the user decides.
+          if (!(cause instanceof ApiRequestError) || cause.status !== 423) throw cause
+          if (!window.confirm(cause.message)) return
+          result = await api<Saved>(path, { method: 'PATCH', body: { ...body, dropPassword: true } })
+        }
         onSaved(
           result.password === 'dropped'
-            ? `The stored password of "${host.alias}" could not be moved because the vault is locked. It will be asked for on the next connection.`
+            ? `The stored password of "${host.alias}" was forgotten. It will be asked for on the next connection.`
             : undefined,
         )
         return

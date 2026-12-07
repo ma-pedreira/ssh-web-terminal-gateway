@@ -5,6 +5,8 @@ import { ApiError, ok } from '#lib/api/respond'
 import { jsonBody, route } from '#lib/api/route'
 import { requireUser } from '#lib/api/guard'
 import { hostCreateSchema } from '#lib/validation/schemas'
+import { forgetPassword } from '#lib/vault/credentials'
+import { logger } from '#lib/logger'
 
 /** The inventory lives in ~/.ssh/config, not in the database. */
 export const GET = route(async (request: Request) => {
@@ -27,6 +29,16 @@ export const POST = route(async (request: Request) => {
     port: input.port,
     identityFile: input.identityFile ?? null,
   })
+
+  // A new host never inherits a password left under its alias by another.
+  try {
+    forgetPassword(input.alias)
+  } catch (error) {
+    logger.warn('Could not clear a stale stored password', {
+      alias: input.alias,
+      error: (error as Error).message,
+    })
+  }
 
   record(db, {
     userId: user.id,

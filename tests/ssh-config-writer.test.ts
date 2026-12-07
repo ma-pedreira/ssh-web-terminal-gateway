@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseConfig, resolveHost } from '#lib/ssh-config/parser'
-import { removeHost, renameHost, upsertHost } from '#lib/ssh-config/writer'
+import { HostConflictError, removeHost, renameHost, upsertHost } from '#lib/ssh-config/writer'
 
 const EXISTENTE = `# Mi configuracion
 Host nas
@@ -243,6 +243,19 @@ describe('renaming hosts', () => {
 
   it('refuses blocks shared with other aliases', () => {
     expect(() => renameHost('Host a b\n  HostName x\n', 'a', 'c')).toThrow(/several aliases/)
+  })
+
+  it('reports conflicts with their own error type, so the API can tell them from failures', () => {
+    expect(() => renameHost(FILE, 'nas', 'router')).toThrow(HostConflictError)
+    expect(() => renameHost(FILE, 'ghost', 'storage')).toThrow(HostConflictError)
+    expect(() => renameHost('Host a b\n  HostName x\n', 'a', 'c')).toThrow(HostConflictError)
+  })
+
+  it('refuses characters the parser would read as a comment, a quote or a separator', () => {
+    // "Host x#y" would be read back as alias "x" and dodge the duplicate check.
+    expect(() => renameHost(FILE, 'nas', 'router#y')).toThrow()
+    expect(() => renameHost(FILE, 'nas', '"quoted"')).toThrow()
+    expect(() => renameHost(FILE, 'nas', 'a=b')).toThrow()
   })
 
   it('refuses names that could inject directives', () => {

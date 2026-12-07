@@ -1,5 +1,6 @@
 import { ZodError } from 'zod'
 import { PathNotAllowedError } from '#lib/paths/containment'
+import { HostConflictError } from '#lib/ssh-config/writer'
 import { ApiError, fail } from '#lib/api/respond'
 import { logger } from '#lib/logger'
 import {
@@ -43,6 +44,9 @@ export function route<T>(handler: Handler<T>): Handler<T> {
       }
       // A forbidden path is an invalid choice by the user, not a server
       // failure, and the message tells them where they can save instead.
+      if (error instanceof HostConflictError) {
+        return fail(error.message, 409)
+      }
       if (error instanceof PathNotAllowedError) {
         return fail(error.message, 422)
       }

@@ -179,13 +179,11 @@ Copying works over plain HTTP as well. The **Paste** button needs HTTPS to
 read the clipboard; over HTTP it opens a box where you paste with the system
 menu and send it to the terminal.
 
-**Pasting several lines asks first** when the remote shell would run them as
-they arrive. Modern shells (bash 5.1 and later, zsh, fish) receive a paste as
-a block and run nothing until you press Enter; with those there is no
-question. With older shells, or inside programs that do not support it, a
-paste with line breaks shows how many lines it has and waits for you to
-confirm. Text with hidden control characters, such as escape sequences
-copied from a web page, always asks.
+**Pasting several lines asks first**, saying how many lines the text has: a
+shell can run each line as soon as it arrives. Text with hidden control
+characters, such as escape sequences copied from a web page, also asks. In
+the paste box opened by the **Paste** button over HTTP, only control
+characters ask, since the lines are already in front of you.
 
 ### On a phone or tablet
 
@@ -524,13 +522,18 @@ and it cannot repeat one already in the file.
 
 - **Stored password:** if the vault is open, the password moves to the new
   name. If it is locked (for example after a server restart), it cannot be
-  re-encrypted under the new name, so it is removed and asked for on the next
-  connection. A notice tells you when that happens.
+  re-encrypted under the new name: the application asks before renaming, and
+  if you go ahead the password is forgotten and asked for on the next
+  connection. Signing out and in again opens the vault and avoids that.
 - **History:** past sessions keep the name the host had when they ran. To give
   a session a friendly name with spaces or accents, use **Rename** in the
   Sessions table.
 - The rename is recorded in the activity log as `host.renamed`, old and new
   name included.
+
+Deleting a host also forgets its stored password, and a new host never
+inherits one left under the same name: that name may now point to a
+different machine.
 
 ---
 

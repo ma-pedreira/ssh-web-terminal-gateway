@@ -65,11 +65,17 @@ export function saveHost(entry: HostEntry): void {
   logger.info('Host saved to the SSH configuration', { alias: entry.alias })
 }
 
-/** Renames the Host block. Throws if the new alias is taken or not writable. */
-export function renameConfiguredHost(from: string, to: string): void {
+/**
+ * Saves the edit of a host, renaming its block first if the alias changed.
+ * Both changes are computed in memory and written together: if either one is
+ * refused, the file is left exactly as it was.
+ */
+export function updateConfiguredHost(original: string, entry: HostEntry): void {
   const path = configPath(getSettings().sshDir)
-  writeInPlace(path, renameHost(readOrEmpty(path), from, to))
-  logger.info('Host renamed in the SSH configuration', { from, to })
+  const before = readOrEmpty(path)
+  const renamed = entry.alias === original ? before : renameHost(before, original, entry.alias)
+  writeInPlace(path, upsertHost(renamed, entry))
+  logger.info('Host saved to the SSH configuration', { alias: entry.alias, from: original })
 }
 
 export function deleteHost(alias: string): boolean {

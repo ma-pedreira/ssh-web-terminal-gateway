@@ -11,6 +11,18 @@ export interface HostEntry {
 
 const INDENT = '    '
 
+/**
+ * A request that clashes with what the file already holds (an alias in use,
+ * a shared or wildcard block, a host that is not there). Its message is meant
+ * for the user; any other error from the writer is an internal failure.
+ */
+export class HostConflictError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'HostConflictError'
+  }
+}
+
 // Characters that would break a directive and allow writing others.
 const CONTROL = /[\n\r\t\0]/
 
@@ -55,13 +67,13 @@ function findWritableBlock(config: SshConfig, alias: string): HostBlock | null {
   if (!block) return null
 
   if (block.patterns.length > 1) {
-    throw new Error(
+    throw new HostConflictError(
       `The block "Host ${block.patterns.join(' ')}" defines several aliases at once. ` +
         'Edit it by hand so the configuration of the others is left alone.',
     )
   }
   if (/[*?!]/.test(block.patterns[0] ?? '')) {
-    throw new Error('Blocks with wildcards cannot be edited from the application.')
+    throw new HostConflictError('Blocks with wildcards cannot be edited from the application.')
   }
 
   return block
@@ -175,16 +187,19 @@ export function removeHost(text: string, alias: string): string {
  */
 export function renameHost(text: string, from: string, to: string): string {
   requireSafeValue('Host', to)
-  if (to.length === 0 || /\s/.test(to) || /[*?!]/.test(to)) {
-    throw new Error('The new alias must be a single name with no spaces or wildcards')
+  // Besides whitespace and wildcards: "#" starts a comment, quotes and "="
+  // change how the line is split. Any of them would be read back as another
+  // alias than the one written, and could dodge the duplicate check.
+  if (to.length === 0 || /[\s*?!#"'=]/.test(to)) {
+    throw new Error('The new alias must be a single name with no spaces, wildcards or quotes')
   }
   if (from === to) return text
 
   const config = parseConfig(text)
   const block = findWritableBlock(config, from)
-  if (!block) throw new Error(`"${from}" is not in the configuration file`)
+  if (!block) throw new HostConflictError(`"${from}" is not in the configuration file`)
   if (config.blocks.some((candidate) => candidate.patterns.includes(to))) {
-    throw new Error(`Another block already uses the alias "${to}"`)
+    throw new HostConflictError(`Another block already uses the alias "${to}"`)
   }
 
   const line = config.lines[block.startLine] ?? ''

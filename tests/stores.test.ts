@@ -1,4 +1,4 @@
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { getSettings, updateSettings } from '#lib/settings/store'
@@ -11,7 +11,7 @@ import {
   knownHostKeyAlgorithms,
   listConfiguredHosts,
   readHostOwnValues,
-  renameConfiguredHost,
+  updateConfiguredHost,
   saveHost,
   trustHostKey,
   verifyKnownHost,
@@ -176,11 +176,31 @@ describe('saving settings', () => {
 })
 
 describe('renaming a host', () => {
-  it('renames the block in the configuration file', () => {
+  it('renames the block and updates its fields in one write', () => {
     saveHost({ alias: 'nas', hostname: '10.0.0.5', user: 'admin', port: 22, identityFile: null })
-    renameConfiguredHost('nas', 'storage')
+    updateConfiguredHost('nas', { alias: 'storage', hostname: '10.0.0.6', user: 'root', port: 2222, identityFile: null })
     expect(findConfiguredHost('nas')).toBeNull()
-    expect(findConfiguredHost('storage')?.hostname).toBe('10.0.0.5')
+    const host = findConfiguredHost('storage')
+    expect(host?.hostname).toBe('10.0.0.6')
+    expect(host?.port).toBe(2222)
+  })
+
+  it('writes nothing when the update fails after the rename', () => {
+    writeFileSync(
+      configPath(settings.sshDir),
+      'Host nas\n    HostName 10.0.0.5\n    IdentityFile C:\\My Keys\\id\n',
+    )
+    const before = readFileSync(configPath(settings.sshDir), 'utf8')
+    expect(() =>
+      updateConfiguredHost('nas', {
+        alias: 'storage',
+        hostname: '10.0.0.5',
+        user: null,
+        port: 22,
+        identityFile: 'C:\\My Keys\\id',
+      }),
+    ).toThrow()
+    expect(readFileSync(configPath(settings.sshDir), 'utf8')).toBe(before)
   })
 
   it('moves the stored password when the vault is open', async () => {
