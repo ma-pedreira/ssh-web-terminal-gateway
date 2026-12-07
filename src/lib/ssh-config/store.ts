@@ -11,7 +11,7 @@ import {
   resolveHost,
   type OwnDirectives,
 } from '#lib/ssh-config/parser'
-import { removeHost, upsertHost, type HostEntry } from '#lib/ssh-config/writer'
+import { removeHost, renameHost, upsertHost, type HostEntry } from '#lib/ssh-config/writer'
 import {
   appendHostKey,
   hasKnownHostEntry,
@@ -63,6 +63,13 @@ export function saveHost(entry: HostEntry): void {
   const path = configPath(getSettings().sshDir)
   writeInPlace(path, upsertHost(readOrEmpty(path), entry))
   logger.info('Host saved to the SSH configuration', { alias: entry.alias })
+}
+
+/** Renames the Host block. Throws if the new alias is taken or not writable. */
+export function renameConfiguredHost(from: string, to: string): void {
+  const path = configPath(getSettings().sshDir)
+  writeInPlace(path, renameHost(readOrEmpty(path), from, to))
+  logger.info('Host renamed in the SSH configuration', { from, to })
 }
 
 export function deleteHost(alias: string): boolean {

@@ -65,3 +65,44 @@ export function forgetPassword(alias: string): boolean {
   logger.info('Password removed from the vault', { alias })
   return true
 }
+
+export type PasswordRename = 'moved' | 'dropped' | 'none'
+
+/**
+ * Follows a host rename. Each entry is encrypted bound to its alias, so moving
+ * it means decrypting and sealing it again, which needs the key. Without the
+ * key the entry is removed: it could never be used under the new alias, and
+ * the user is asked for the password on the next connection.
+ */
+export function renamePassword(sessionId: string, from: string, to: string): PasswordRename {
+  const stored = readVault()
+  if (!stored) return 'none'
+  // A password left under the new alias belongs to a host that was deleted:
+  // it must not be offered to the renamed one.
+  const vault = listVaultAliases(stored).includes(to) ? removeEntry(stored, to) : stored
+  if (!listVaultAliases(vault).includes(from)) {
+    if (vault !== stored) writeVault(vault)
+    return 'none'
+  }
+
+  const key = keyFor(sessionId)
+  if (key) {
+    try {
+      const secret = openEntry(vault, key, from)
+      if (secret !== null) {
+        writeVault(removeEntry(putEntry(vault, key, to, secret), from))
+        logger.info('Stored password moved to the new alias', { from, to })
+        return 'moved'
+      }
+    } catch (error) {
+      logger.warn('Could not decrypt the stored password to move it', {
+        alias: from,
+        error: (error as Error).message,
+      })
+    }
+  }
+
+  writeVault(removeEntry(vault, from))
+  logger.info('Stored password removed: it could not be moved to the new alias', { from, to })
+  return 'dropped'
+}

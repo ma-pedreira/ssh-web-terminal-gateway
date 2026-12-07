@@ -168,3 +168,33 @@ export function removeHost(text: string, alias: string): string {
 
   return lines.join('\n')
 }
+
+/**
+ * Renames the block of a host. Only the Host line changes: every directive,
+ * comment and blank line of the block stays as it was.
+ */
+export function renameHost(text: string, from: string, to: string): string {
+  requireSafeValue('Host', to)
+  if (to.length === 0 || /\s/.test(to) || /[*?!]/.test(to)) {
+    throw new Error('The new alias must be a single name with no spaces or wildcards')
+  }
+  if (from === to) return text
+
+  const config = parseConfig(text)
+  const block = findWritableBlock(config, from)
+  if (!block) throw new Error(`"${from}" is not in the configuration file`)
+  if (config.blocks.some((candidate) => candidate.patterns.includes(to))) {
+    throw new Error(`Another block already uses the alias "${to}"`)
+  }
+
+  const line = config.lines[block.startLine] ?? ''
+  const indent = /^(\s*)/.exec(line)?.[1] ?? ''
+  const hash = line.indexOf('#')
+  const comment = hash === -1 ? '' : ` ${line.slice(hash)}`
+
+  return [
+    ...config.lines.slice(0, block.startLine),
+    `${indent}Host ${to}${comment}`,
+    ...config.lines.slice(block.startLine + 1),
+  ].join('\n')
+}

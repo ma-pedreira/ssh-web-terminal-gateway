@@ -62,6 +62,7 @@ export type AuditAction =
   | 'user.logout'
   | 'host.created'
   | 'host.updated'
+  | 'host.renamed'
   | 'host.deleted'
   | 'credential.stored'
   | 'credential.deleted'

@@ -7,8 +7,8 @@ import type { ConfiguredHost } from '#types'
 
 /**
  * Form for a Host block. Without `host` it creates one; with it, it edits
- * that block. The alias cannot be changed: it is what identifies the block in
- * the file, and what stored passwords and the history refer to.
+ * that block. Changing the alias renames the block; a stored password follows
+ * it when the vault is open. Past sessions keep the name they had.
  */
 export function HostEditor({
   host,
@@ -16,7 +16,8 @@ export function HostEditor({
   onCancel,
 }: {
   readonly host?: ConfiguredHost
-  readonly onSaved: () => void
+  /** Receives a message for the user when saving had a side effect worth telling. */
+  readonly onSaved: (notice?: string) => void
   readonly onCancel: () => void
 }) {
   const [keys, setKeys] = useState<readonly string[]>([])
@@ -49,11 +50,21 @@ export function HostEditor({
 
     try {
       if (host) {
+        const alias = String(form.get('alias') ?? host.alias).trim()
         // An empty identityFile removes the directive from the block.
-        await api(`/api/hosts/${encodeURIComponent(host.alias)}`, {
-          method: 'PATCH',
-          body: { ...fields, identityFile },
-        })
+        const result = await api<{ password: 'moved' | 'dropped' | 'none' }>(
+          `/api/hosts/${encodeURIComponent(host.alias)}`,
+          {
+            method: 'PATCH',
+            body: { ...fields, identityFile, ...(alias !== host.alias ? { alias } : {}) },
+          },
+        )
+        onSaved(
+          result.password === 'dropped'
+            ? `The stored password of "${host.alias}" could not be moved because the vault is locked. It will be asked for on the next connection.`
+            : undefined,
+        )
+        return
       } else {
         await api('/api/hosts', {
           method: 'POST',
@@ -75,15 +86,21 @@ export function HostEditor({
   return (
     <Panel title={host ? `Edit host · ${host.alias}` : 'New host'} className="w-full">
       <form onSubmit={submit} className="grid gap-4 p-4 sm:grid-cols-2">
-        {host ? null : (
-          <Field
-            label="Alias"
-            name="alias"
-            required
-            placeholder="servidor-casa"
-            hint="The name of the Host block in ~/.ssh/config"
-          />
-        )}
+        <Field
+          label="Alias"
+          name="alias"
+          required
+          defaultValue={host?.alias}
+          placeholder="servidor-casa"
+          pattern="[A-Za-z0-9._\-]+"
+          maxLength={64}
+          title="Letters, digits, dot, hyphen and underscore"
+          hint={
+            host
+              ? 'The connection name, as in "ssh alias". Changing it renames the Host block'
+              : 'The name of the Host block in ~/.ssh/config, as in "ssh alias"'
+          }
+        />
         <Field
           label="Host or IP"
           name="hostname"

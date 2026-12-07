@@ -11,6 +11,7 @@ import {
   knownHostKeyAlgorithms,
   listConfiguredHosts,
   readHostOwnValues,
+  renameConfiguredHost,
   saveHost,
   trustHostKey,
   verifyKnownHost,
@@ -22,6 +23,7 @@ import {
   forgetPassword,
   recallPassword,
   rememberPassword,
+  renamePassword,
   storedAliases,
   VaultLockedError,
   vaultState,
@@ -170,5 +172,42 @@ describe('saving settings', () => {
 
     expect(() => updateSettings({ sshDir: '/etc' })).toThrow()
     expect(getSettings().sshDir).toBe(settings.sshDir)
+  })
+})
+
+describe('renaming a host', () => {
+  it('renames the block in the configuration file', () => {
+    saveHost({ alias: 'nas', hostname: '10.0.0.5', user: 'admin', port: 22, identityFile: null })
+    renameConfiguredHost('nas', 'storage')
+    expect(findConfiguredHost('nas')).toBeNull()
+    expect(findConfiguredHost('storage')?.hostname).toBe('10.0.0.5')
+  })
+
+  it('moves the stored password when the vault is open', async () => {
+    rememberKey('session-a', await openOrCreateVault('sign-in-password-1'))
+    rememberPassword('session-a', 'nas', 'host-password')
+    expect(renamePassword('session-a', 'nas', 'storage')).toBe('moved')
+    expect(storedAliases()).toEqual(['storage'])
+    expect(recallPassword('session-a', 'storage')).toBe('host-password')
+  })
+
+  it('drops the stored password when the vault is locked, since it cannot be moved', async () => {
+    rememberKey('session-a', await openOrCreateVault('sign-in-password-1'))
+    rememberPassword('session-a', 'nas', 'host-password')
+    expect(renamePassword('session-b', 'nas', 'storage')).toBe('dropped')
+    expect(storedAliases()).toEqual([])
+  })
+
+  it('removes a stale password left under the new alias by a deleted host', async () => {
+    rememberKey('session-a', await openOrCreateVault('sign-in-password-1'))
+    rememberPassword('session-a', 'storage', 'old-host-password')
+    expect(renamePassword('session-a', 'nas', 'storage')).toBe('none')
+    expect(storedAliases()).toEqual([])
+  })
+
+  it('does nothing when there is no stored password', async () => {
+    expect(renamePassword('session-a', 'nas', 'storage')).toBe('none')
+    rememberKey('session-a', await openOrCreateVault('sign-in-password-1'))
+    expect(renamePassword('session-a', 'nas', 'storage')).toBe('none')
   })
 })

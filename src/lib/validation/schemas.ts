@@ -69,6 +69,8 @@ export const hostCreateSchema = z.object({
 })
 
 export const hostUpdateSchema = z.object({
+  /** A new alias renames the Host block. */
+  alias: aliasSchema.optional(),
   hostname: hostAddress.optional(),
   port: z.coerce.number().int().min(1).max(65535).optional(),
   user: remoteUserSchema.optional(),

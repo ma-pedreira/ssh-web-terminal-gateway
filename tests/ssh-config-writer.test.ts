@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseConfig, resolveHost } from '#lib/ssh-config/parser'
-import { removeHost, upsertHost } from '#lib/ssh-config/writer'
+import { removeHost, renameHost, upsertHost } from '#lib/ssh-config/writer'
 
 const EXISTENTE = `# Mi configuracion
 Host nas
@@ -197,5 +197,62 @@ describe('round trip', () => {
     expect(resolveHost(config, 'host-4')?.port).toBe(2004)
     expect(resolveHost(config, 'nas')?.hostname).toBe('nas.local')
     expect(text).not.toMatch(/\n\n\n\n/)
+  })
+})
+
+describe('renaming hosts', () => {
+  const FILE = [
+    '# my servers',
+    'Host nas',
+    '    HostName 192.168.0.10',
+    '    User admin',
+    '    ServerAliveInterval 30',
+    '',
+    'Host router',
+    '    HostName 192.168.0.1',
+    '',
+  ].join('\n')
+
+  it('changes only the Host line and keeps every directive', () => {
+    const result = renameHost(FILE, 'nas', 'storage')
+    expect(result).toBe(FILE.replace('Host nas', 'Host storage'))
+    const host = resolveHost(parseConfig(result), 'storage')
+    expect(host?.hostname).toBe('192.168.0.10')
+    expect(host?.extra.serveraliveinterval).toBe('30')
+    expect(resolveHost(parseConfig(result), 'nas')).toBeNull()
+  })
+
+  it('keeps the indentation and a trailing comment of the Host line', () => {
+    const text = '  Host nas   # the NAS\n    HostName 10.0.0.1\n'
+    expect(renameHost(text, 'nas', 'storage')).toBe('  Host storage # the NAS\n    HostName 10.0.0.1\n')
+  })
+
+  it('accepts the Host=alias form', () => {
+    expect(renameHost('Host=nas\n  HostName 10.0.0.1\n', 'nas', 'storage')).toBe(
+      'Host storage\n  HostName 10.0.0.1\n',
+    )
+  })
+
+  it('refuses a name another block already uses', () => {
+    expect(() => renameHost(FILE, 'nas', 'router')).toThrow(/already/)
+  })
+
+  it('refuses a host that is not in the file', () => {
+    expect(() => renameHost(FILE, 'ghost', 'storage')).toThrow(/not in the configuration/)
+  })
+
+  it('refuses blocks shared with other aliases', () => {
+    expect(() => renameHost('Host a b\n  HostName x\n', 'a', 'c')).toThrow(/several aliases/)
+  })
+
+  it('refuses names that could inject directives', () => {
+    expect(() => renameHost(FILE, 'nas', 'x\n  ProxyCommand evil')).toThrow()
+    expect(() => renameHost(FILE, 'nas', 'two words')).toThrow()
+    expect(() => renameHost(FILE, 'nas', 'web*')).toThrow()
+    expect(() => renameHost(FILE, 'nas', '')).toThrow()
+  })
+
+  it('returns the text unchanged when the name is the same', () => {
+    expect(renameHost(FILE, 'nas', 'nas')).toBe(FILE)
   })
 })

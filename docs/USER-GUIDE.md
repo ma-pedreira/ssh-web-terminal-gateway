@@ -486,11 +486,28 @@ The web session lasts 12 hours.
 
 ## Editing a host
 
-Press **Edit** on the host card to change the address, port, user or key. The
-alias cannot be changed: it identifies the block in the file. Only the lines
-of those four directives are rewritten; comments and any other directive in
-the block are left alone. Blocks with wildcards or several aliases have to be
-edited by hand.
+Press **Edit** on the host card to change the alias, address, port, user or
+key. Only the lines of those directives are rewritten; comments and any other
+directive in the block are left alone. Blocks with wildcards or several
+aliases have to be edited by hand.
+
+### Renaming a connection
+
+The name on the card is the alias, the `Host` of the block. Change it in the
+**Alias** field and save: the `Host` line is rewritten and the rest of the
+block stays as it was, so `ssh new-name` works from a shell straight away.
+The alias accepts letters, digits, dot, hyphen and underscore, with no spaces,
+and it cannot repeat one already in the file.
+
+- **Stored password:** if the vault is open, the password moves to the new
+  name. If it is locked (for example after a server restart), it cannot be
+  re-encrypted under the new name, so it is removed and asked for on the next
+  connection. A notice tells you when that happens.
+- **History:** past sessions keep the name the host had when they ran. To give
+  a session a friendly name with spaces or accents, use **Rename** in the
+  Sessions table.
+- The rename is recorded in the activity log as `host.renamed`, old and new
+  name included.
 
 ---
 

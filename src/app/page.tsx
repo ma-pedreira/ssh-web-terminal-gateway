@@ -32,6 +32,7 @@ export default function DashboardPage() {
   const [prompt, setPrompt] = useState<SecretRequest | null>(null)
   const [vaultState, setVaultState] = useState<VaultState>('disabled')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [editing, setEditing] = useState<ConfiguredHost | null>(null)
 
   const refresh = useCallback(async () => {
@@ -181,6 +182,7 @@ export default function DashboardPage() {
       </header>
 
       {error ? <Notice tone="rose">{error}</Notice> : null}
+      {notice ? <Notice tone="amber">{notice}</Notice> : null}
 
       <section className="flex flex-col gap-3">
         <div className="flex items-center gap-3">
@@ -192,8 +194,9 @@ export default function DashboardPage() {
           <HostEditor
             key={editing.alias}
             host={editing}
-            onSaved={() => {
+            onSaved={(message) => {
               setEditing(null)
+              setNotice(message ?? null)
               void refresh()
             }}
             onCancel={() => setEditing(null)}
