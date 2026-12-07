@@ -94,6 +94,23 @@ export function isSessionActive(db: DatabaseSync, sessionId: string): boolean {
   return row !== undefined
 }
 
+/**
+ * Ends every other application session of a user, as after a password
+ * change. Returns their ids, so what hangs off them (vault keys) is released.
+ */
+export function destroyOtherSessions(
+  db: DatabaseSync,
+  userId: string,
+  keepSessionId: string,
+): readonly string[] {
+  const rows = db
+    .prepare('SELECT id FROM app_sessions WHERE user_id = ? AND id != ?')
+    .all(userId, keepSessionId)
+  const ids = rows.map((row) => String(row.id))
+  db.prepare('DELETE FROM app_sessions WHERE user_id = ? AND id != ?').run(userId, keepSessionId)
+  return Object.freeze(ids)
+}
+
 /** Sessions about to be purged, so what hangs off them can be released. */
 export function expiredSessionIds(db: DatabaseSync): readonly string[] {
   const rows = db.prepare(`SELECT id FROM app_sessions WHERE ${EXPIRED}`).all()

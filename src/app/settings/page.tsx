@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { api, ApiRequestError } from '@/client/api'
 import { Badge, Button, Dot, Field, Notice, Panel, Select } from '@/components/ui/primitives'
 import { Brand } from '@/components/ui/Brand'
+import { PasswordPanel } from '@/components/settings/PasswordPanel'
 
 interface Settings {
   sshDir: string
@@ -235,10 +236,12 @@ export default function SettingsPage() {
         </div>
       </form>
 
+      <PasswordPanel />
+
       <p className="text-[10px] leading-relaxed text-ink-faint">
         Changing the folders does not move files that already exist: point them at where the files
-        are, or copy them first. The vault is encrypted with your sign-in password, so if you change
-        that password you will have to store the host passwords again.
+        are, or copy them first. The vault is encrypted with your sign-in password; changing it
+        from this page re-encrypts the vault, so stored host passwords keep working.
       </p>
     </main>
   )

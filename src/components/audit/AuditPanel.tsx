@@ -12,7 +12,9 @@ function toneOf(action: AuditAction): Tone {
   if (action === 'hostkey.mismatch' || action === 'user.login.failed' || action === 'session.failed') {
     return 'rose'
   }
-  if (action === 'hostkey.pinned' || action === 'hostkey.forgotten') return 'amber'
+  if (action === 'hostkey.pinned' || action === 'hostkey.forgotten' || action === 'user.password.changed') {
+    return 'amber'
+  }
   if (action.startsWith('credential.')) return 'violet'
   if (action.startsWith('host.') || action === 'settings.updated') return 'cyan'
   if (action === 'user.login') return 'lime'

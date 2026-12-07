@@ -241,9 +241,19 @@ just needs your password once more.
 ssh-web to give you back a stored password. It is only decrypted in memory to
 hand to the SSH server.
 
-**If you change your password, the vault stops opening.** There is no password
-change in the application today precisely because of this. If there ever is,
-the vault will have to be re-encrypted.
+**Changing your sign-in password keeps the vault working.** Do it from
+**Settings**, in the *Sign-in password* panel: it asks for the current
+password and the new one twice (at least 12 characters). In the same step:
+
+- the vault is re-encrypted with the new password, so stored host passwords
+  keep working;
+- every other device where you were signed in is signed out, and its open
+  terminals are disconnected (the SSH sessions themselves stay alive and can
+  be resumed after signing in again);
+- the change is recorded in the activity log as `user.password.changed`.
+
+Wrong attempts at the current password count towards the same limit as the
+other password confirmations, separate from the sign-in form.
 
 To delete a stored password, **Settings** lists the hosts that have one, each
 with a *Forget* button.

@@ -164,6 +164,30 @@ export function removeEntry(vault: Vault, alias: string): Vault {
   return Object.freeze({ ...vault, entries: Object.freeze(entries) })
 }
 
+/**
+ * Protects the vault with a new password: every entry is decrypted with the
+ * current key and sealed again with one derived from the new password, under
+ * a fresh salt and the same cost parameters. If any entry fails to decrypt,
+ * nothing is returned, so no entry is lost silently.
+ */
+export async function rekeyVault(
+  vault: Vault,
+  currentKey: Buffer,
+  newPassword: string,
+): Promise<{ readonly vault: Vault; readonly key: Buffer }> {
+  // Proves the key first: an empty vault has no entry that would fail.
+  unseal(currentKey, contextFor(CHECK_ALIAS), vault.check)
+  const secrets = Object.keys(vault.entries).map(
+    (alias) => [alias, openEntry(vault, currentKey, alias) ?? ''] as const,
+  )
+
+  const { salt: _salt, ...kdf } = vault.kdf
+  const fresh = await createVault(newPassword, kdf)
+  const key = await unlockVault(fresh, newPassword)
+  const rekeyed = secrets.reduce((current, [alias, secret]) => putEntry(current, key, alias, secret), fresh)
+  return Object.freeze({ vault: rekeyed, key })
+}
+
 /** Aliases are not secret: they can be listed without opening the vault. */
 export function listVaultAliases(vault: Vault): readonly string[] {
   return Object.freeze(Object.keys(vault.entries).sort())

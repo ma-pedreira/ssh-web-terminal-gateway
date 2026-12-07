@@ -60,6 +60,7 @@ export type AuditAction =
   | 'user.login'
   | 'user.login.failed'
   | 'user.logout'
+  | 'user.password.changed'
   | 'host.created'
   | 'host.updated'
   | 'host.renamed'

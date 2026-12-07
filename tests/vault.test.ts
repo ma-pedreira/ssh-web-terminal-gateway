@@ -7,6 +7,7 @@ import {
   removeEntry,
   serializeVault,
   parseVault,
+  rekeyVault,
   unlockVault,
 } from '#lib/vault/vault'
 
@@ -136,5 +137,31 @@ describe('persistence', () => {
     expect(data.kdf.algorithm).toBe('scrypt')
     expect(data.entries.home).toHaveProperty('ciphertext')
     expect(data).not.toHaveProperty('password')
+  })
+})
+
+describe('changing the password that protects the vault', () => {
+  it('keeps every entry readable with the new password, and the old one stops working', async () => {
+    const { vault, key } = await vaultWithEntry('secret-1')
+    const withTwo = putEntry(vault, key, 'nas', 'secret-2')
+
+    const rekeyed = await rekeyVault(withTwo, key, 'a-brand-new-password')
+    const newKey = await unlockVault(rekeyed.vault, 'a-brand-new-password')
+    expect(newKey.equals(rekeyed.key)).toBe(true)
+    expect(openEntry(rekeyed.vault, newKey, 'home')).toBe('secret-1')
+    expect(openEntry(rekeyed.vault, newKey, 'nas')).toBe('secret-2')
+    await expect(unlockVault(rekeyed.vault, SIGN_IN_PASSWORD)).rejects.toThrow()
+  })
+
+  it('uses a fresh salt and keeps the cost parameters', async () => {
+    const { vault, key } = await vaultWithEntry()
+    const rekeyed = await rekeyVault(vault, key, 'a-brand-new-password')
+    expect(rekeyed.vault.kdf.salt).not.toBe(vault.kdf.salt)
+    expect(rekeyed.vault.kdf.N).toBe(vault.kdf.N)
+  })
+
+  it('refuses a key that does not open the vault, rather than losing entries', async () => {
+    const { vault } = await vaultWithEntry()
+    await expect(rekeyVault(vault, Buffer.alloc(32, 1), 'a-brand-new-password')).rejects.toThrow()
   })
 })

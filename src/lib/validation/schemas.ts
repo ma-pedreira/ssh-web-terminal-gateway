@@ -77,6 +77,11 @@ export const hostUpdateSchema = z.object({
   identityFile: identityFileSchema.optional(),
 })
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Required').max(1024),
+  newPassword: passwordSchema,
+})
+
 export const idSchema = z.uuid('Invalid identifier')
 
 // Shown in the interface only, never written to a file. Control, format
