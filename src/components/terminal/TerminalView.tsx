@@ -202,11 +202,9 @@ export function TerminalView({
       openSheet({ kind: 'paste' })
       return
     }
-    // The sheet shows what will be sent; the clipboard does not, so it is checked.
-    const terminal = termRef.current
-    if (terminal && confirmPaste(text, terminal.modes.bracketedPasteMode)) pasteIntoTerminal(text)
+    if (confirmPaste(text)) pasteIntoTerminal(text)
     focusTerminal()
-  }, [focusTerminal, openSheet, pasteIntoTerminal, termRef])
+  }, [focusTerminal, openSheet, pasteIntoTerminal])
 
   const pressSpecial = useCallback(
     (key: SpecialKey) => {
@@ -320,6 +318,8 @@ export function TerminalView({
         {sheet?.kind === 'paste' ? (
           <PasteSheet
             onSend={(text) => {
+              // The lines are on screen in the box; control characters are not.
+              if (!confirmPaste(text, { linesVisible: true })) return
               pasteIntoTerminal(text)
               closeSheet()
             }}

@@ -117,7 +117,7 @@ export function useXterm({ hostRef, queue, onData, onResize, onCopied, fontSize 
       // sees the event: a refused paste never reaches the terminal.
       const guardPaste = (event: ClipboardEvent): void => {
         const text = event.clipboardData?.getData('text/plain') ?? ''
-        if (confirmPaste(text, target.modes.bracketedPasteMode)) return
+        if (confirmPaste(text)) return
         event.preventDefault()
         event.stopPropagation()
       }
