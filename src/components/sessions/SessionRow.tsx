@@ -12,11 +12,45 @@ const STATUS: Record<SshSessionStatus, { readonly tone: 'lime' | 'amber' | 'neut
   failed: { tone: 'rose', text: 'failed' },
 }
 
+// The same limits the server enforces in updateSessionSchema.
 const NAME_MAX = 60
+const DESCRIPTION_MAX = 200
+
+export interface SessionLabel {
+  readonly name: string | null
+  readonly description: string | null
+}
+
+interface Draft {
+  readonly name: string
+  readonly description: string
+}
+
+const INPUT_CLASS =
+  'border border-hairline bg-abyss px-2 py-1 text-ink placeholder:text-ink-faint focus:border-cyan/60 focus:outline-none'
+
+function blankToNull(value: string): string | null {
+  const trimmed = value.trim()
+  return trimmed.length === 0 ? null : trimmed
+}
 
 function when(value: string): string {
   const date = new Date(`${value.replace(' ', 'T')}Z`)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
+
+function PencilIcon() {
+  return (
+    <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+      <path
+        d="M11 2.5l2.5 2.5-7.5 7.5H3.5V10zM9.5 4l2.5 2.5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
 }
 
 function PinIcon({ filled }: { readonly filled: boolean }) {
@@ -37,13 +71,13 @@ export interface SessionRowProps {
   readonly session: SessionSummary
   readonly onResume: (session: SessionSummary) => void
   readonly onClose: (session: SessionSummary) => void
-  /** Resolves to whether the name was saved; on failure the input stays open. */
-  readonly onRename: (session: SessionSummary, name: string | null) => Promise<boolean>
+  /** Resolves to whether the label was saved; on failure the form stays open. */
+  readonly onEditLabel: (session: SessionSummary, label: SessionLabel) => Promise<boolean>
   readonly onTogglePin: (session: SessionSummary) => void
 }
 
-export function SessionRow({ session, onResume, onClose, onRename, onTogglePin }: SessionRowProps) {
-  const [draft, setDraft] = useState<string | null>(null)
+export function SessionRow({ session, onResume, onClose, onEditLabel, onTogglePin }: SessionRowProps) {
+  const [draft, setDraft] = useState<Draft | null>(null)
   const [saving, setSaving] = useState(false)
   const status = STATUS[session.status]
   const target = `${session.hostUser ?? 'root'}@${session.hostname}:${session.port}`
@@ -51,13 +85,17 @@ export function SessionRow({ session, onResume, onClose, onRename, onTogglePin }
   async function save(event?: FormEvent) {
     event?.preventDefault()
     if (draft === null || saving) return
-    const name = draft.trim()
     setSaving(true)
     try {
-      if (await onRename(session, name.length === 0 ? null : name)) setDraft(null)
+      const label = { name: blankToNull(draft.name), description: blankToNull(draft.description) }
+      if (await onEditLabel(session, label)) setDraft(null)
     } finally {
       setSaving(false)
     }
+  }
+
+  function startEditing() {
+    setDraft({ name: session.name ?? '', description: session.description ?? '' })
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
@@ -82,31 +120,56 @@ export function SessionRow({ session, onResume, onClose, onRename, onTogglePin }
       </td>
       <td className="px-3 py-2">
         {draft !== null ? (
-          <form onSubmit={(event) => void save(event)} className="flex items-center gap-2">
+          <form onSubmit={(event) => void save(event)} className="flex max-w-md flex-col gap-1.5">
             <input
               autoFocus
-              value={draft}
+              value={draft.name}
               maxLength={NAME_MAX}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => setDraft({ ...draft, name: event.target.value })}
               onKeyDown={onKeyDown}
-              placeholder={session.hostAlias}
-              aria-label="Session name"
-              className="w-48 border border-hairline bg-abyss px-2 py-1 text-ink placeholder:text-ink-faint focus:border-cyan/60 focus:outline-none"
+              placeholder={`Title (default: ${session.hostAlias})`}
+              aria-label="Session title"
+              className={INPUT_CLASS}
             />
-            <Button type="submit" disabled={saving}>
-              Save
-            </Button>
-            <Button type="button" tone="neutral" onClick={() => setDraft(null)}>
-              Cancel
-            </Button>
+            <input
+              value={draft.description}
+              maxLength={DESCRIPTION_MAX}
+              onChange={(event) => setDraft({ ...draft, description: event.target.value })}
+              onKeyDown={onKeyDown}
+              placeholder="What is it for? e.g. watching the nightly backup"
+              aria-label="What the session is for"
+              className={INPUT_CLASS}
+            />
+            <div className="flex items-center gap-2">
+              <Button type="submit" disabled={saving}>
+                Save
+              </Button>
+              <Button type="button" tone="neutral" onClick={() => setDraft(null)}>
+                Cancel
+              </Button>
+            </div>
           </form>
         ) : (
-          <div className="flex flex-col">
-            <span className="text-ink">{session.name ?? session.hostAlias}</span>
-            <span className="text-ink-faint">
-              {session.name ? `${session.hostAlias} · ` : ''}
-              {target}
-            </span>
+          <div className="flex items-start gap-2">
+            <div className="flex min-w-0 flex-col">
+              <span className="text-ink">{session.name ?? session.hostAlias}</span>
+              {session.description ? (
+                <span className="break-words text-ink-dim">{session.description}</span>
+              ) : null}
+              <span className="text-ink-faint">
+                {session.name ? `${session.hostAlias} · ` : ''}
+                {target}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={startEditing}
+              aria-label="Edit the title and what the session is for"
+              title="Edit title and description"
+              className="flex size-6 shrink-0 items-center justify-center text-ink-faint hover:text-cyan"
+            >
+              <PencilIcon />
+            </button>
           </div>
         )}
       </td>
@@ -123,11 +186,6 @@ export function SessionRow({ session, onResume, onClose, onRename, onTogglePin }
           {session.resumable ? null : (
             <span className="text-ink-faint">{session.closeReason ?? '—'}</span>
           )}
-          {draft === null ? (
-            <Button tone="neutral" onClick={() => setDraft(session.name ?? '')}>
-              Rename
-            </Button>
-          ) : null}
           {session.resumable ? (
             <>
               <Button onClick={() => onResume(session)}>Resume</Button>

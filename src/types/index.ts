@@ -48,6 +48,8 @@ export interface SshSession {
   readonly closeReason: string | null
   /** Chosen by the user; null shows the host instead. */
   readonly name: string | null
+  /** What the session is being used for, chosen by the user. */
+  readonly description: string | null
   /** Pinned sessions are listed above the rest. */
   readonly pinned: boolean
 }

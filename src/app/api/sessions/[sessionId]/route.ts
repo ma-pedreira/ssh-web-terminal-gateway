@@ -26,7 +26,7 @@ export const DELETE = route<Params>(async (request, { params }) => {
   return ok({ closed })
 })
 
-/** Renames or pins a session, live or finished. */
+/** Renames, describes or pins a session, live or finished. */
 export const PATCH = route<Params>(async (request, { params }) => {
   const { db, user } = requireUser(request)
   const sessionId = idSchema.parse((await params).sessionId)

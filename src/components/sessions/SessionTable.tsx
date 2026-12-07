@@ -9,7 +9,7 @@ export function SessionTable({
   onResume,
   onClose,
   onClearHistory,
-  onRename,
+  onEditLabel,
   onTogglePin,
 }: Omit<SessionRowProps, 'session'> & {
   readonly sessions: readonly SessionSummary[]
@@ -68,7 +68,7 @@ export function SessionTable({
                   session={session}
                   onResume={onResume}
                   onClose={onClose}
-                  onRename={onRename}
+                  onEditLabel={onEditLabel}
                   onTogglePin={onTogglePin}
                 />
               ))}

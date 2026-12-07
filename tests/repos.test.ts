@@ -252,6 +252,21 @@ describe('naming, pinning and ordering sessions', () => {
     expect(sessions.updateSession(db, id, user.id, { name: null })?.name).toBeNull()
   })
 
+  it('sets and clears what the session is for', () => {
+    const id = start('a')
+    expect(sessions.findSession(db, id, user.id)?.description).toBeNull()
+    const set = sessions.updateSession(db, id, user.id, { description: 'Watching the backup job' })
+    expect(set?.description).toBe('Watching the backup job')
+    expect(sessions.updateSession(db, id, user.id, { description: null })?.description).toBeNull()
+  })
+
+  it('keeps the description when only the name or the pin changes', () => {
+    const id = start('a')
+    sessions.updateSession(db, id, user.id, { description: 'Deploy of the API' })
+    sessions.updateSession(db, id, user.id, { name: 'deploys', pinned: true })
+    expect(sessions.findSession(db, id, user.id)?.description).toBe('Deploy of the API')
+  })
+
   it('changes only the fields given', () => {
     const id = start('a')
     sessions.updateSession(db, id, user.id, { name: 'logs', pinned: true })

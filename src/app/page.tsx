@@ -220,11 +220,11 @@ export default function DashboardPage() {
           await refresh()
         }}
         onResume={(session) => router.push(`/terminal/${session.id}`)}
-        onRename={async (session, name) => {
+        onEditLabel={async (session, label) => {
           try {
-            await api(`/api/sessions/${session.id}`, { method: 'PATCH', body: { name } })
+            await api(`/api/sessions/${session.id}`, { method: 'PATCH', body: label })
           } catch (cause) {
-            setError(cause instanceof ApiRequestError ? cause.message : 'Could not rename it')
+            setError(cause instanceof ApiRequestError ? cause.message : 'Could not save it')
             return false
           }
           setError(null)

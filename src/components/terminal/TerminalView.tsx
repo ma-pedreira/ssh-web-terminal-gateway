@@ -47,10 +47,13 @@ type Sheet = { readonly kind: 'select'; readonly text: string } | { readonly kin
 export function TerminalView({
   sessionId,
   title,
+  description = null,
   onExit,
 }: {
   readonly sessionId: string
   readonly title: string
+  /** What the user said the session is for; shown beside the title. */
+  readonly description?: string | null
   readonly onExit: () => void
 }) {
   const hostRef = useRef<HTMLDivElement>(null)
@@ -245,7 +248,10 @@ export function TerminalView({
         <span className="hidden sm:block">
           <Brand />
         </span>
-        <span className="min-w-0 truncate text-ink">{title}</span>
+        <span className="flex min-w-0 flex-col" title={description ?? undefined}>
+          <span className="truncate text-ink">{title}</span>
+          {description ? <span className="truncate text-[11px] text-ink-dim">{description}</span> : null}
+        </span>
         <Badge tone={status.tone}>
           <Dot tone={status.tone} live={state === 'online'} />
           {status.text}

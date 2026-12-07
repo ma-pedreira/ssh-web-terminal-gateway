@@ -12,6 +12,7 @@ export default function TerminalPage() {
   const params = useParams<{ sessionId: string }>()
   const sessionId = params.sessionId
   const [title, setTitle] = useState<string | null>(null)
+  const [description, setDescription] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -24,6 +25,7 @@ export default function TerminalPage() {
         }
         const target = `${session.hostUser ?? 'root'}@${session.hostname}:${session.port}`
         setTitle(session.name ? `${session.name} · ${target}` : target)
+        setDescription(session.description)
       })
       .catch(() => setError('Could not open the session.'))
   }, [sessionId])
@@ -49,5 +51,10 @@ export default function TerminalPage() {
     )
   }
 
-  return <TerminalView sessionId={sessionId} title={title} onExit={() => router.push('/')} />
+  return <TerminalView
+      sessionId={sessionId}
+      title={title}
+      description={description}
+      onExit={() => router.push('/')}
+    />
 }

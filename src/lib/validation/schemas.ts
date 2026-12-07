@@ -89,20 +89,31 @@ export const idSchema = z.uuid('Invalid identifier')
 // Shown in the interface only, never written to a file. Control, format
 // (bidi overrides, zero-width) and line separator characters are refused:
 // they could hide or disguise text in the list and the terminal title.
-const sessionNameSchema = z
-  .string()
-  .trim()
-  .max(60, 'At most 60 characters')
-  .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u, 'No control or invisible characters')
-  .transform((value) => (value.length === 0 ? null : value))
+/** One line of free text; empty means "not set". */
+function sessionTextSchema(max: number) {
+  return z
+    .string()
+    .trim()
+    .max(max, `At most ${max} characters`)
+    .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u, 'No line breaks, control or invisible characters')
+    .transform((value) => (value.length === 0 ? null : value))
+}
+
+export const SESSION_NAME_MAX = 60
+export const SESSION_DESCRIPTION_MAX = 200
 
 export const updateSessionSchema = z
   .object({
-    name: sessionNameSchema.nullable().optional(),
+    name: sessionTextSchema(SESSION_NAME_MAX).nullable().optional(),
+    description: sessionTextSchema(SESSION_DESCRIPTION_MAX).nullable().optional(),
     pinned: z.boolean().optional(),
   })
   .strict()
-  .refine((value) => value.name !== undefined || value.pinned !== undefined, 'Nothing to change')
+  .refine(
+    (value) =>
+      value.name !== undefined || value.description !== undefined || value.pinned !== undefined,
+    'Nothing to change',
+  )
 
 export const openSessionSchema = z.object({
   alias: aliasSchema,

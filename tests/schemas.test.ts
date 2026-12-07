@@ -124,6 +124,17 @@ describe('updateSessionSchema', () => {
     expect(updateSessionSchema.parse({ name: null })).toEqual({ name: null })
   })
 
+  it('trims the description, turns an empty one into null and accepts it alone', () => {
+    expect(updateSessionSchema.parse({ description: '  Backups  ' })).toEqual({ description: 'Backups' })
+    expect(updateSessionSchema.parse({ description: '' })).toEqual({ description: null })
+  })
+
+  it('rejects a long description and one with line breaks or control characters', () => {
+    expect(updateSessionSchema.safeParse({ description: 'x'.repeat(201) }).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ description: 'a\nb' }).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ description: 'a\u202eb' }).success).toBe(false)
+  })
+
   it('accepts pinning on its own', () => {
     expect(updateSessionSchema.parse({ pinned: true })).toEqual({ pinned: true })
   })

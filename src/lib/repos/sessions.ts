@@ -19,6 +19,7 @@ interface SessionRow {
   exit_code: number | null
   close_reason: string | null
   name: string | null
+  description: string | null
   pinned: number
 }
 
@@ -38,6 +39,7 @@ function toSession(row: SessionRow): SshSession {
     exitCode: row.exit_code,
     closeReason: row.close_reason,
     name: row.name,
+    description: row.description,
     pinned: row.pinned === 1,
   })
 }
@@ -110,11 +112,12 @@ export function setViewport(db: DatabaseSync, id: string, cols: number, rows: nu
 
 export interface SessionChanges {
   readonly name?: string | null
+  readonly description?: string | null
   readonly pinned?: boolean
 }
 
 /**
- * Renames or pins a session. The last use is left alone: tidying the list
+ * Renames, describes or pins a session. The last use is left alone: tidying the list
  * must not move the session around in it.
  */
 export function updateSession(
@@ -126,13 +129,11 @@ export function updateSession(
   const current = findSession(db, id, userId)
   if (!current) return null
   const name = changes.name === undefined ? current.name : changes.name
+  const description = changes.description === undefined ? current.description : changes.description
   const pinned = changes.pinned === undefined ? current.pinned : changes.pinned
-  db.prepare('UPDATE ssh_sessions SET name = ?, pinned = ? WHERE id = ? AND user_id = ?').run(
-    name,
-    pinned ? 1 : 0,
-    id,
-    userId,
-  )
+  db.prepare(
+    'UPDATE ssh_sessions SET name = ?, description = ?, pinned = ? WHERE id = ? AND user_id = ?',
+  ).run(name, description, pinned ? 1 : 0, id, userId)
   return findSession(db, id, userId)
 }
 

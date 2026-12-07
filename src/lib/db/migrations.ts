@@ -161,4 +161,9 @@ ALTER TABLE ssh_sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0 CHECK (pin
 
 CREATE INDEX idx_ssh_sessions_order ON ssh_sessions(user_id, pinned DESC, last_activity_at DESC);`,
   },
+  {
+    name: '004_session_descriptions.sql',
+    sql: `-- What the user is using the session for, shown under its name.
+ALTER TABLE ssh_sessions ADD COLUMN description TEXT;`,
+  },
 ])

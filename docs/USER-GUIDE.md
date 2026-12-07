@@ -370,7 +370,7 @@ In that table each session shows:
 Only live sessions have the *Resume* and *Close* buttons; on the rest you see
 the reason it closed.
 
-### Order, pins and names
+### Order, pins, titles and descriptions
 
 The table lists the **most recently used session first**. Typing in it,
 opening it or leaving it counts as use; a session closing on its own does not,
@@ -379,10 +379,19 @@ so one that timed out does not jump to the top.
 - **Pin** — the pin at the start of each row keeps that session above the
   rest. Pinned sessions are tinted and ordered among themselves by last use.
   Press the pin again to unpin.
-- **Rename** — gives the session a name of your own, up to 60 characters
-  ("deploys", "Producción web"). The name replaces the host alias in the table
-  and appears in the terminal header; the host stays visible underneath.
-  Save an empty name to go back to the alias. *Enter* saves, *Escape* cancels.
+- **Title and description** — the pencil beside each session opens two
+  fields:
+  - **Title**, up to 60 characters ("deploys", "Producción web"). It replaces
+    the host alias in the table and appears in the terminal header and the
+    browser tab; the host stays visible underneath. Leave it empty to go back
+    to the alias.
+  - **What it is for**, up to 200 characters, on one line ("watching the
+    nightly backup", "migration of the clients database"). It shows under the
+    title in the table and under the header in the terminal, so you know at a
+    glance what each running session is doing.
+
+  *Enter* saves, *Escape* cancels. It works on live and finished sessions, and
+  editing does not move the session in the list.
 
 > **A handy detail:** one session accepts several browsers at once, and they
 > all see the same thing live. Useful for watching from your phone what you
