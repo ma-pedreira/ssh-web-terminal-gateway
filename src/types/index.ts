@@ -46,6 +46,10 @@ export interface SshSession {
   readonly endedAt: string | null
   readonly exitCode: number | null
   readonly closeReason: string | null
+  /** Chosen by the user; null shows the host instead. */
+  readonly name: string | null
+  /** Pinned sessions are listed above the rest. */
+  readonly pinned: boolean
 }
 
 export interface SessionSummary extends SshSession {

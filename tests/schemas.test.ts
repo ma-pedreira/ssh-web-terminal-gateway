@@ -5,6 +5,7 @@ import {
   hostUpdateSchema,
   loginSchema,
   openSessionSchema,
+  updateSessionSchema,
   usernameSchema,
 } from '#lib/validation/schemas'
 
@@ -113,5 +114,32 @@ describe('input validation', () => {
     expect(clientMessageSchema.safeParse({ type: 'input', data: 'x'.repeat(9000) }).success).toBe(
       false,
     )
+  })
+})
+
+describe('updateSessionSchema', () => {
+  it('trims the name and turns an empty one into null', () => {
+    expect(updateSessionSchema.parse({ name: '  deploys  ' })).toEqual({ name: 'deploys' })
+    expect(updateSessionSchema.parse({ name: '   ' })).toEqual({ name: null })
+    expect(updateSessionSchema.parse({ name: null })).toEqual({ name: null })
+  })
+
+  it('accepts pinning on its own', () => {
+    expect(updateSessionSchema.parse({ pinned: true })).toEqual({ pinned: true })
+  })
+
+  it('rejects an empty change, long names and control characters', () => {
+    expect(updateSessionSchema.safeParse({}).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ name: 'x'.repeat(61) }).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ name: 'a\nb' }).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ name: 'a\u0007b' }).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ pinned: 'yes' }).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ name: 'evil\u202Etxt' }).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ name: 'a\u200Bb' }).success).toBe(false)
+    expect(updateSessionSchema.safeParse({ name: 'a\u2028b' }).success).toBe(false)
+  })
+
+  it('accepts accents and spaces', () => {
+    expect(updateSessionSchema.parse({ name: 'Producción web' })).toEqual({ name: 'Producción web' })
   })
 })

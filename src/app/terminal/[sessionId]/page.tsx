@@ -22,7 +22,8 @@ export default function TerminalPage() {
           setError('This session is no longer alive on the server.')
           return
         }
-        setTitle(`${session.hostUser ?? 'root'}@${session.hostname}:${session.port}`)
+        const target = `${session.hostUser ?? 'root'}@${session.hostname}:${session.port}`
+        setTitle(session.name ? `${session.name} · ${target}` : target)
       })
       .catch(() => setError('Could not open the session.'))
   }, [sessionId])

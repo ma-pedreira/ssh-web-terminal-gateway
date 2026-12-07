@@ -197,3 +197,104 @@ describe('clearing the history', () => {
     expect(sessions.deleteFinishedSessions(db, user.id)).toBe(0)
   })
 })
+
+describe('naming, pinning and ordering sessions', () => {
+  function start(alias: string) {
+    return sessions.openSession(db, {
+      userId: user.id,
+      hostAlias: alias,
+      hostname: '10.0.0.1',
+      hostUser: 'debian',
+      port: 22,
+      clientIp: null,
+      cols: 80,
+      rows: 24,
+    }).id
+  }
+
+  function usedAt(id: string, when: string) {
+    db.prepare('UPDATE ssh_sessions SET last_activity_at = ? WHERE id = ?').run(when, id)
+  }
+
+  const order = () => sessions.listSessions(db, user.id, new Set()).map((s) => s.hostAlias)
+
+  it('starts with no name and unpinned', () => {
+    const session = sessions.findSession(db, start('a'), user.id)
+    expect(session?.name).toBeNull()
+    expect(session?.pinned).toBe(false)
+  })
+
+  it('lists the most recently used first', () => {
+    const old = start('old')
+    const recent = start('recent')
+    const middle = start('middle')
+    usedAt(old, '2026-01-01 10:00:00')
+    usedAt(middle, '2026-01-02 10:00:00')
+    usedAt(recent, '2026-01-03 10:00:00')
+    expect(order()).toEqual(['recent', 'middle', 'old'])
+  })
+
+  it('puts pinned sessions above the rest, most recent first among them', () => {
+    const a = start('a')
+    const b = start('b')
+    const c = start('c')
+    usedAt(a, '2026-01-01 10:00:00')
+    usedAt(b, '2026-01-02 10:00:00')
+    usedAt(c, '2026-01-03 10:00:00')
+    sessions.updateSession(db, a, user.id, { pinned: true })
+    sessions.updateSession(db, b, user.id, { pinned: true })
+    expect(order()).toEqual(['b', 'a', 'c'])
+  })
+
+  it('renames and clears the name', () => {
+    const id = start('a')
+    expect(sessions.updateSession(db, id, user.id, { name: 'deploys' })?.name).toBe('deploys')
+    expect(sessions.updateSession(db, id, user.id, { name: null })?.name).toBeNull()
+  })
+
+  it('changes only the fields given', () => {
+    const id = start('a')
+    sessions.updateSession(db, id, user.id, { name: 'logs', pinned: true })
+    const after = sessions.updateSession(db, id, user.id, { pinned: false })
+    expect(after?.name).toBe('logs')
+    expect(after?.pinned).toBe(false)
+  })
+
+  it('does not touch the last use, so renaming does not reorder', () => {
+    const id = start('a')
+    usedAt(id, '2026-01-01 10:00:00')
+    const after = sessions.updateSession(db, id, user.id, { name: 'x', pinned: true })
+    expect(after?.lastActivityAt).toBe('2026-01-01 10:00:00')
+  })
+
+  it('cannot change another user session', async () => {
+    const other = await createUser(db, 'stranger', 'test-password-9')
+    const id = start('mine')
+    expect(sessions.updateSession(db, id, other.id, { name: 'stolen' })).toBeNull()
+    expect(sessions.findSession(db, id, user.id)?.name).toBeNull()
+  })
+
+  it('closing does not count as use, so an idle session does not jump to the top', () => {
+    const id = start('a')
+    usedAt(id, '2026-01-01 10:00:00')
+    sessions.setStatus(db, id, 'closed', { closeReason: 'idle' })
+    expect(sessions.findSession(db, id, user.id)?.lastActivityAt).toBe('2026-01-01 10:00:00')
+  })
+
+  it('attaching counts as use', () => {
+    const id = start('a')
+    usedAt(id, '2026-01-01 10:00:00')
+    sessions.setStatus(db, id, 'active')
+    expect(sessions.findSession(db, id, user.id)?.lastActivityAt).not.toBe('2026-01-01 10:00:00')
+  })
+
+  it('clearing the history keeps pinned finished sessions', () => {
+    const kept = start('kept')
+    const gone = start('gone')
+    sessions.setStatus(db, kept, 'closed')
+    sessions.setStatus(db, gone, 'closed')
+    sessions.updateSession(db, kept, user.id, { pinned: true })
+    expect(sessions.deleteFinishedSessions(db, user.id)).toBe(1)
+    expect(order()).toEqual(['kept'])
+  })
+})

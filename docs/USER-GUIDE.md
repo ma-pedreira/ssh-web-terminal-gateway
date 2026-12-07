@@ -349,6 +349,20 @@ In that table each session shows:
 Only live sessions have the *Resume* and *Close* buttons; on the rest you see
 the reason it closed.
 
+### Order, pins and names
+
+The table lists the **most recently used session first**. Typing in it,
+opening it or leaving it counts as use; a session closing on its own does not,
+so one that timed out does not jump to the top.
+
+- **Pin** — the pin at the start of each row keeps that session above the
+  rest. Pinned sessions are tinted and ordered among themselves by last use.
+  Press the pin again to unpin.
+- **Rename** — gives the session a name of your own, up to 60 characters
+  ("deploys", "Producción web"). The name replaces the host alias in the table
+  and appears in the terminal header; the host stays visible underneath.
+  Save an empty name to go back to the alias. *Enter* saves, *Escape* cancels.
+
 > **A handy detail:** one session accepts several browsers at once, and they
 > all see the same thing live. Useful for watching from your phone what you
 > left running on your laptop.
@@ -357,7 +371,8 @@ the reason it closed.
 
 The **Clear history** button, top right of the table, removes sessions that
 have already finished. Live ones are always kept: deleting their row would
-orphan an SSH connection still open on the server.
+orphan an SSH connection still open on the server. Pinned ones are kept too,
+finished or not: unpin a session first if you want it gone.
 
 The clearing is recorded in the audit log, with how many were deleted. That is
 deliberate: clearing the history must not clear the trace that it was cleared.

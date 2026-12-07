@@ -153,4 +153,12 @@ CREATE TABLE ssh_sessions (
 CREATE INDEX idx_ssh_sessions_user ON ssh_sessions(user_id, started_at DESC);
 CREATE INDEX idx_ssh_sessions_status ON ssh_sessions(status);`,
   },
+  {
+    name: '003_session_names_pins.sql',
+    sql: `-- A name chosen by the user and a pin that keeps the session at the top.
+ALTER TABLE ssh_sessions ADD COLUMN name TEXT;
+ALTER TABLE ssh_sessions ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0 CHECK (pinned IN (0, 1));
+
+CREATE INDEX idx_ssh_sessions_order ON ssh_sessions(user_id, pinned DESC, last_activity_at DESC);`,
+  },
 ])

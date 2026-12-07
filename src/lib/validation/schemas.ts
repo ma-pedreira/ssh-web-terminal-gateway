@@ -77,6 +77,24 @@ export const hostUpdateSchema = z.object({
 
 export const idSchema = z.uuid('Invalid identifier')
 
+// Shown in the interface only, never written to a file. Control, format
+// (bidi overrides, zero-width) and line separator characters are refused:
+// they could hide or disguise text in the list and the terminal title.
+const sessionNameSchema = z
+  .string()
+  .trim()
+  .max(60, 'At most 60 characters')
+  .regex(/^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u, 'No control or invisible characters')
+  .transform((value) => (value.length === 0 ? null : value))
+
+export const updateSessionSchema = z
+  .object({
+    name: sessionNameSchema.nullable().optional(),
+    pinned: z.boolean().optional(),
+  })
+  .strict()
+  .refine((value) => value.name !== undefined || value.pinned !== undefined, 'Nothing to change')
+
 export const openSessionSchema = z.object({
   alias: aliasSchema,
   cols: z.coerce.number().int().min(20).max(500).default(80),

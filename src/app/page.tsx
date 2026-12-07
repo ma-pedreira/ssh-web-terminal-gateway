@@ -217,6 +217,28 @@ export default function DashboardPage() {
           await refresh()
         }}
         onResume={(session) => router.push(`/terminal/${session.id}`)}
+        onRename={async (session, name) => {
+          try {
+            await api(`/api/sessions/${session.id}`, { method: 'PATCH', body: { name } })
+          } catch (cause) {
+            setError(cause instanceof ApiRequestError ? cause.message : 'Could not rename it')
+            return false
+          }
+          setError(null)
+          await refresh().catch(() => undefined)
+          return true
+        }}
+        onTogglePin={async (session) => {
+          try {
+            await api(`/api/sessions/${session.id}`, {
+              method: 'PATCH',
+              body: { pinned: !session.pinned },
+            })
+            await refresh()
+          } catch (cause) {
+            setError(cause instanceof ApiRequestError ? cause.message : 'Could not pin it')
+          }
+        }}
         onClose={async (session) => {
           await api(`/api/sessions/${session.id}`, { method: 'DELETE' }).catch(() => undefined)
           await refresh()

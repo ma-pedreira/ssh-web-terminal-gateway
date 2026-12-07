@@ -18,6 +18,8 @@ interface SessionRow {
   ended_at: string | null
   exit_code: number | null
   close_reason: string | null
+  name: string | null
+  pinned: number
 }
 
 function toSession(row: SessionRow): SshSession {
@@ -35,6 +37,8 @@ function toSession(row: SessionRow): SshSession {
     endedAt: row.ended_at,
     exitCode: row.exit_code,
     closeReason: row.close_reason,
+    name: row.name,
+    pinned: row.pinned === 1,
   })
 }
 
@@ -82,16 +86,18 @@ export function setStatus(
   status: SshSessionStatus,
   options: { readonly exitCode?: number | null; readonly closeReason?: string | null } = {},
 ): void {
+  // Closing is not use: a session the server closes for being idle must not
+  // jump to the top of the list, which is ordered by last use.
   const terminal = status === 'closed' || status === 'failed'
   db.prepare(
     `UPDATE ssh_sessions
      SET status = ?,
-         last_activity_at = datetime('now'),
+         last_activity_at = CASE WHEN ? = 1 THEN last_activity_at ELSE datetime('now') END,
          ended_at = CASE WHEN ? = 1 THEN datetime('now') ELSE ended_at END,
          exit_code = COALESCE(?, exit_code),
          close_reason = COALESCE(?, close_reason)
      WHERE id = ?`,
-  ).run(status, terminal ? 1 : 0, options.exitCode ?? null, options.closeReason ?? null, id)
+  ).run(status, terminal ? 1 : 0, terminal ? 1 : 0, options.exitCode ?? null, options.closeReason ?? null, id)
 }
 
 export function touchActivity(db: DatabaseSync, id: string): void {
@@ -102,6 +108,35 @@ export function setViewport(db: DatabaseSync, id: string, cols: number, rows: nu
   db.prepare('UPDATE ssh_sessions SET cols = ?, rows = ? WHERE id = ?').run(cols, rows, id)
 }
 
+export interface SessionChanges {
+  readonly name?: string | null
+  readonly pinned?: boolean
+}
+
+/**
+ * Renames or pins a session. The last use is left alone: tidying the list
+ * must not move the session around in it.
+ */
+export function updateSession(
+  db: DatabaseSync,
+  id: string,
+  userId: string,
+  changes: SessionChanges,
+): SshSession | null {
+  const current = findSession(db, id, userId)
+  if (!current) return null
+  const name = changes.name === undefined ? current.name : changes.name
+  const pinned = changes.pinned === undefined ? current.pinned : changes.pinned
+  db.prepare('UPDATE ssh_sessions SET name = ?, pinned = ? WHERE id = ? AND user_id = ?').run(
+    name,
+    pinned ? 1 : 0,
+    id,
+    userId,
+  )
+  return findSession(db, id, userId)
+}
+
+/** Pinned first, then the most recently used. */
 export function listSessions(
   db: DatabaseSync,
   userId: string,
@@ -112,7 +147,7 @@ export function listSessions(
     .prepare(
       `SELECT * FROM ssh_sessions
        WHERE user_id = ?
-       ORDER BY started_at DESC
+       ORDER BY pinned DESC, last_activity_at DESC, started_at DESC, rowid DESC
        LIMIT ?`,
     )
     .all(userId, Math.min(limit, 200)) as unknown as readonly SessionRow[]
@@ -125,11 +160,14 @@ export function listSessions(
 /**
  * Deletes a user's already-finished sessions from the history.
  * Live ones are kept: deleting their row would orphan an SSH connection that
- * is still open on the server.
+ * is still open on the server. Pinned ones are kept too: pinning is how the
+ * user says a session matters.
  */
 export function deleteFinishedSessions(db: DatabaseSync, userId: string): number {
   const result = db
-    .prepare("DELETE FROM ssh_sessions WHERE user_id = ? AND status IN ('closed', 'failed')")
+    .prepare(
+      "DELETE FROM ssh_sessions WHERE user_id = ? AND pinned = 0 AND status IN ('closed', 'failed')",
+    )
     .run(userId)
   return Number(result.changes)
 }
