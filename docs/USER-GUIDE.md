@@ -157,7 +157,12 @@ And two buttons:
 
 - **Leave running** — goes back to the dashboard **without closing** the
   session. Whatever was running keeps running.
-- **Close session** — actually ends the SSH session.
+- **Close session** — actually ends the SSH session. It asks first, since
+  whatever is running in it stops. The **Close** button in the Sessions table
+  asks too.
+
+The browser tab shows the session name, or `user@host:port`, so several open
+terminals can be told apart.
 
 Clicking **SSH WEB** at the top left also takes you back to the dashboard, and
 behaves like *Leave running*.

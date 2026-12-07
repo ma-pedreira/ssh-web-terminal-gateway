@@ -226,6 +226,15 @@ export function TerminalView({
     focusTerminal()
   }, [focusTerminal])
 
+  // The tab says which machine it is, so several terminals can be told apart.
+  useEffect(() => {
+    const previous = document.title
+    document.title = `${title} · ssh-web`
+    return () => {
+      document.title = previous
+    }
+  }, [title])
+
   const status = LINK[state]
   const finished = state === 'closed' || state === 'error'
 
@@ -281,6 +290,8 @@ export function TerminalView({
           <Button
             tone="rose"
             onClick={() => {
+              // Ends whatever is running on the remote side: worth one question.
+              if (!window.confirm(`Close the session on ${title}? Whatever is running in it will stop.`)) return
               link.close()
               onExit()
             }}

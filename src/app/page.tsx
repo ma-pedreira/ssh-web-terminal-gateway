@@ -243,6 +243,8 @@ export default function DashboardPage() {
           }
         }}
         onClose={async (session) => {
+          const label = session.name ?? session.hostAlias
+          if (!window.confirm(`Close the session "${label}"? Whatever is running in it will stop.`)) return
           await api(`/api/sessions/${session.id}`, { method: 'DELETE' }).catch(() => undefined)
           await refresh()
         }}
