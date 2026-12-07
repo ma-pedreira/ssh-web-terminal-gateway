@@ -7,6 +7,7 @@ import { useXterm } from '@/hooks/useXterm'
 import { useCoarsePointer, useVisibleArea } from '@/hooks/useViewport'
 import { TerminalWriteQueue } from '@/client/write-queue'
 import { copyText, readClipboard } from '@/client/clipboard'
+import { confirmPaste } from '@/client/paste-guard'
 import { bufferToText } from '@/client/terminal-text'
 import {
   DEFAULT_FONT_SIZE,
@@ -201,9 +202,11 @@ export function TerminalView({
       openSheet({ kind: 'paste' })
       return
     }
-    pasteIntoTerminal(text)
+    // The sheet shows what will be sent; the clipboard does not, so it is checked.
+    const terminal = termRef.current
+    if (terminal && confirmPaste(text, terminal.modes.bracketedPasteMode)) pasteIntoTerminal(text)
     focusTerminal()
-  }, [focusTerminal, openSheet, pasteIntoTerminal])
+  }, [focusTerminal, openSheet, pasteIntoTerminal, termRef])
 
   const pressSpecial = useCallback(
     (key: SpecialKey) => {

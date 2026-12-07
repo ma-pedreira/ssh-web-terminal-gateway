@@ -5,6 +5,7 @@ import type { Terminal } from '@xterm/xterm'
 import type { FitAddon } from '@xterm/addon-fit'
 import { classifyClipboardKey } from '@/client/terminal-keys'
 import { copyText } from '@/client/clipboard'
+import { confirmPaste } from '@/client/paste-guard'
 import type { TerminalWriteQueue } from '@/client/write-queue'
 import { TERMINAL_OPTIONS } from '@/components/terminal/theme'
 
@@ -47,6 +48,7 @@ export function useXterm({ hostRef, queue, onData, onResize, onCopied, fontSize 
     let fit: FitAddon | null = null
     let observer: ResizeObserver | null = null
     let frame = 0
+    let removePasteGuard: (() => void) | null = null
 
     const refit = (): void => {
       if (disposed || !fit || !hostRef.current) return
@@ -111,6 +113,17 @@ export function useXterm({ hostRef, queue, onData, onResize, onCopied, fontSize 
       target.onResize(({ cols, rows }) => handlers.current.onResize(cols, rows))
       target.onData((data) => handlers.current.onData(data))
 
+      // Captured on the container, before xterm's own listener on its textarea
+      // sees the event: a refused paste never reaches the terminal.
+      const guardPaste = (event: ClipboardEvent): void => {
+        const text = event.clipboardData?.getData('text/plain') ?? ''
+        if (confirmPaste(text, target.modes.bracketedPasteMode)) return
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      host.addEventListener('paste', guardPaste, true)
+      removePasteGuard = () => host.removeEventListener('paste', guardPaste, true)
+
       target.open(host)
       refit()
       handlers.current.onResize(target.cols, target.rows)
@@ -134,6 +147,7 @@ export function useXterm({ hostRef, queue, onData, onResize, onCopied, fontSize 
       disposed = true
       cancelAnimationFrame(frame)
       observer?.disconnect()
+      removePasteGuard?.()
       queue.detach()
       terminal?.dispose()
       termRef.current = null

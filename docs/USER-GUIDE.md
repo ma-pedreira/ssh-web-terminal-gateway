@@ -174,6 +174,14 @@ Copying works over plain HTTP as well. The **Paste** button needs HTTPS to
 read the clipboard; over HTTP it opens a box where you paste with the system
 menu and send it to the terminal.
 
+**Pasting several lines asks first** when the remote shell would run them as
+they arrive. Modern shells (bash 5.1 and later, zsh, fish) receive a paste as
+a block and run nothing until you press Enter; with those there is no
+question. With older shells, or inside programs that do not support it, a
+paste with line breaks shows how many lines it has and waits for you to
+confirm. Text with hidden control characters, such as escape sequences
+copied from a web page, always asks.
+
 ### On a phone or tablet
 
 On touch devices a key bar appears under the terminal with `Esc`, `Tab`,
