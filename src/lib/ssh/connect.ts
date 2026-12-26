@@ -209,6 +209,9 @@ export function establishConnection(
     }
 
     client.on('ready', () => {
+      // Without this, small packets wait for the previous one to be
+      // acknowledged: about 40 ms per round of a file download.
+      client.setNoDelay(true)
       client.shell(
         { term: 'xterm-256color', cols: viewport.cols, rows: viewport.rows },
         (error, stream) => {

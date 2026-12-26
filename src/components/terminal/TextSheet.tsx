@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/primitives'
 
-function Sheet({
+export function Sheet({
   title,
   onClose,
   actions,

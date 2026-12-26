@@ -27,6 +27,7 @@ import {
 import { Badge, Button, Dot } from '@/components/ui/primitives'
 import { Brand } from '@/components/ui/Brand'
 import { MobileKeyBar } from '@/components/terminal/MobileKeyBar'
+import { FilesSheet } from '@/components/terminal/FilesSheet'
 import { PasteSheet, SelectSheet } from '@/components/terminal/TextSheet'
 
 const LINK: Record<LinkState, { readonly tone: 'lime' | 'cyan' | 'amber' | 'neutral' | 'rose'; readonly text: string }> = {
@@ -42,7 +43,7 @@ const FLASH_MS = 1800
 // Enough to cover the scrollback without building a huge DOM node.
 const SELECT_MAX_LINES = 5000
 
-type Sheet = { readonly kind: 'select'; readonly text: string } | { readonly kind: 'paste' } | null
+type Sheet = { readonly kind: 'select'; readonly text: string } | { readonly kind: 'paste' } | { readonly kind: 'files' } | null
 
 export function TerminalView({
   sessionId,
@@ -264,7 +265,7 @@ export function TerminalView({
         <div className="ml-auto flex items-center gap-2">
           <Button
             tone="neutral"
-            className="hidden sm:inline-flex"
+            className="max-sm:hidden"
             onClick={() => changeFontSize(-1)}
             disabled={fontSize <= MIN_FONT_SIZE}
             aria-label="Smaller text"
@@ -274,7 +275,7 @@ export function TerminalView({
           </Button>
           <Button
             tone="neutral"
-            className="hidden sm:inline-flex"
+            className="max-sm:hidden"
             onClick={() => changeFontSize(1)}
             disabled={fontSize >= MAX_FONT_SIZE}
             aria-label="Larger text"
@@ -282,11 +283,19 @@ export function TerminalView({
           >
             A+
           </Button>
-          <Button tone="neutral" className="hidden sm:inline-flex" onClick={copySelectionOrOpen} title="Ctrl+Shift+C">
+          <Button tone="neutral" className="max-sm:hidden" onClick={copySelectionOrOpen} title="Ctrl+Shift+C">
             Copy
           </Button>
-          <Button tone="neutral" className="hidden sm:inline-flex" onClick={() => void paste()} title="Ctrl+Shift+V">
+          <Button tone="neutral" className="max-sm:hidden" onClick={() => void paste()} title="Ctrl+Shift+V">
             Paste
+          </Button>
+          <Button
+            tone="neutral"
+            onClick={() => openSheet({ kind: 'files' })}
+            disabled={state !== 'online'}
+            title="Browse and download files from the host"
+          >
+            Files
           </Button>
           <Button tone="neutral" onClick={onExit}>
             {finished ? 'Back' : coarse ? 'Leave' : 'Leave running'}
@@ -320,6 +329,9 @@ export function TerminalView({
         <div ref={hostRef} className="absolute inset-0 bg-void px-2 py-1" onClick={focusTerminal} />
         {sheet?.kind === 'select' ? (
           <SelectSheet text={sheet.text} onCopy={(text) => void copy(text)} onClose={closeSheet} />
+        ) : null}
+        {sheet?.kind === 'files' ? (
+          <FilesSheet sessionId={sessionId} autoFocus={!coarse} onClose={closeSheet} />
         ) : null}
         {sheet?.kind === 'paste' ? (
           <PasteSheet

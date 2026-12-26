@@ -505,3 +505,44 @@ describe('initial session state', () => {
     expect(findSession(db, id, userId)?.status).toBe('suspended')
   })
 })
+
+describe('lending the connection for a file transfer', () => {
+  it('only lends it to its owner and while it is alive', async () => {
+    const id = await open()
+    expect(manager.borrowConnection(db, id, otherUserId)).toBeNull()
+    const lease = manager.borrowConnection(db, id, userId)
+    expect(lease?.client).toBe(client)
+    lease?.release()
+    manager.closeSession(db, id, userId)
+    expect(manager.borrowConnection(db, id, userId)).toBeNull()
+  })
+
+  it('limits the simultaneous ones, and releasing twice counts once', async () => {
+    const id = await open()
+    const leases = Array.from({ length: 4 }, () => manager.borrowConnection(db, id, userId))
+    expect(() => manager.borrowConnection(db, id, userId)).toThrow(manager.TransferLimitError)
+    leases[0]?.release()
+    leases[0]?.release()
+    expect(manager.borrowConnection(db, id, userId)).not.toBeNull()
+    expect(() => manager.borrowConnection(db, id, userId)).toThrow(manager.TransferLimitError)
+  })
+
+  it('does not expire a session in the middle of a transfer', async () => {
+    vi.useFakeTimers()
+    try {
+      const { getSettings } = await import('#lib/settings/store')
+      const idle = getSettings().sessionIdleMinutes * 60_000
+      const id = await open()
+      const lease = manager.borrowConnection(db, id, userId)
+      vi.advanceTimersByTime(idle * 2.5)
+      expect(manager.isLive(id, userId)).toBe(true)
+      lease?.release()
+      vi.advanceTimersByTime(idle - 1000)
+      expect(manager.isLive(id, userId)).toBe(true)
+      vi.advanceTimersByTime(2000)
+      expect(manager.isLive(id, userId)).toBe(false)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

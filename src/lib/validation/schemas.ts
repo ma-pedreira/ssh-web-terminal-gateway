@@ -115,6 +115,12 @@ export const updateSessionSchema = z
     'Nothing to change',
   )
 
+/** Path on the remote host. Not trimmed: a name may start or end with spaces. */
+export const remotePathSchema = z
+  .string()
+  .max(4096, 'The path is too long')
+  .refine((value) => !value.includes('\0'), 'The path is not valid')
+
 export const openSessionSchema = z.object({
   alias: aliasSchema,
   cols: z.coerce.number().int().min(20).max(500).default(80),

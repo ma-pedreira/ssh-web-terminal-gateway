@@ -41,6 +41,8 @@ interface LiveSession {
   rows: number
   idleTimer: NodeJS.Timeout | null
   closing: boolean
+  /** File operations in progress on this connection. */
+  transfers: number
   /** Key pinned on this connection, until a client has been told about it. */
   pinnedKey: HostKeyInfo | null
 }
@@ -96,6 +98,11 @@ function startIdleTimer(db: DatabaseSync, session: LiveSession): void {
   const minutes = getSettings().sessionIdleMinutes
   session.idleTimer = setTimeout(
     () => {
+      // A long download is use, even with no terminal open.
+      if (session.transfers > 0) {
+        startIdleTimer(db, session)
+        return
+      }
       logger.info('Suspended session closed after inactivity', {
         sessionId: session.id,
         minutes,
@@ -232,6 +239,7 @@ async function connectAndRegister(
       rows: options.rows,
       idleTimer: null,
       closing: false,
+      transfers: 0,
       pinnedKey: hostKey?.firstUse ? hostKey : null,
     }
 
@@ -365,6 +373,52 @@ export function write(db: DatabaseSync, sessionId: string, userId: string, data:
   session.stream.write(data)
   sessions.touchActivity(db, sessionId)
   return true
+}
+
+/** Each one takes a channel, and servers allow about ten per connection. */
+const MAX_TRANSFERS = 4
+
+export class TransferLimitError extends Error {
+  constructor() {
+    super(`This session already has ${MAX_TRANSFERS} transfers in progress. Wait for one to finish.`)
+    this.name = 'TransferLimitError'
+  }
+}
+
+export interface ConnectionLease {
+  readonly client: Client
+  readonly hostAlias: string
+  readonly release: () => void
+}
+
+/**
+ * Lends the SSH connection of a live session for a file operation. While it
+ * is on loan the session does not expire for inactivity; whoever borrows it
+ * must release it.
+ */
+export function borrowConnection(
+  db: DatabaseSync,
+  sessionId: string,
+  userId: string,
+): ConnectionLease | null {
+  const session = state.live.get(sessionId)
+  if (!session || session.userId !== userId || session.closing) return null
+  if (session.transfers >= MAX_TRANSFERS) throw new TransferLimitError()
+
+  session.transfers += 1
+  sessions.touchActivity(db, sessionId)
+  let released = false
+  return Object.freeze({
+    client: session.client,
+    hostAlias: session.hostAlias,
+    release: () => {
+      if (released) return
+      released = true
+      session.transfers -= 1
+      // The idle time counts from the end of the transfer.
+      if (!session.closing && session.sinks.size === 0) startIdleTimer(db, session)
+    },
+  })
 }
 
 export function resize(

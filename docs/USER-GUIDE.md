@@ -185,6 +185,33 @@ characters, such as escape sequences copied from a web page, also asks. In
 the paste box opened by the **Paste** button over HTTP, only control
 characters ask, since the lines are already in front of you.
 
+### Downloading files
+
+**Files**, at the top of the terminal, opens the folders of the remote host.
+It starts in the home folder of the remote user.
+
+- Press a folder to enter it and a file to download it. *Up* and *Home* move
+  around, and *Hidden files* shows the ones starting with a dot.
+- You can also type or paste a path and press *Go*. If it is a file, it is
+  downloaded straight away. `~` is the home folder.
+- The list does not follow the folder the terminal is in: type `pwd` there and
+  paste the result.
+
+The download goes through the connection the session already has, so it asks
+for no password. Things worth knowing:
+
+- **It reads with the permissions of the user you connected as**, even if you
+  ran `sudo` in the terminal. For a file only root can read, copy it first
+  somewhere your user can.
+- **Only files, not whole folders.** For a folder, pack it in the terminal with
+  `tar czf /tmp/folder.tar.gz folder` and download the result.
+- **You can leave the terminal while it downloads**, but not close the session:
+  that cuts it. Signing out cuts it too.
+- Up to four downloads at once per session. Each one is recorded in the
+  activity log.
+- The host must have SFTP enabled, which is the norm in OpenSSH. Some routers
+  and minimal systems do not offer it, and the window says so.
+
 ### On a phone or tablet
 
 On touch devices a key bar appears under the terminal with `Esc`, `Tab`,

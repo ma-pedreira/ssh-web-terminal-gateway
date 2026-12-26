@@ -9,7 +9,8 @@ import {
   MissingSecretError,
   SshConnectionError,
 } from '#lib/ssh/connect'
-import { SessionLimitError } from '#lib/ssh/session-manager'
+import { RemoteFileError } from '#lib/ssh/remote-files'
+import { SessionLimitError, TransferLimitError } from '#lib/ssh/session-manager'
 
 /** Field names as they appear in the forms. */
 const FIELD_LABELS: Readonly<Record<string, string>> = Object.freeze({
@@ -68,8 +69,11 @@ export function route<T>(handler: Handler<T>): Handler<T> {
       if (error instanceof MissingSecretError || error instanceof AuthenticationFailedError) {
         return fail(error.message, 428)
       }
-      if (error instanceof SessionLimitError) {
+      if (error instanceof SessionLimitError || error instanceof TransferLimitError) {
         return fail(error.message, 429)
+      }
+      if (error instanceof RemoteFileError) {
+        return fail(error.message, error.status)
       }
       if (error instanceof SshConnectionError) {
         return fail(error.message, 502)

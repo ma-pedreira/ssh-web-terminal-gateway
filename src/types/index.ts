@@ -58,6 +58,25 @@ export interface SessionSummary extends SshSession {
   readonly resumable: boolean
 }
 
+export type RemoteEntryType = 'directory' | 'file' | 'other'
+
+export interface RemoteEntry {
+  readonly name: string
+  readonly type: RemoteEntryType
+  readonly size: number
+  readonly modifiedAt: string | null
+}
+
+export interface RemoteListing {
+  /** Absolute path on the remote host. */
+  readonly path: string
+  /** The path is a file, so there is nothing to list: it can be downloaded. */
+  readonly isFile: boolean
+  readonly entries: readonly RemoteEntry[]
+  /** The folder holds more entries than are sent. */
+  readonly truncated: boolean
+}
+
 export type AuditAction =
   | 'user.login'
   | 'user.login.failed'
@@ -76,6 +95,7 @@ export type AuditAction =
   | 'session.detached'
   | 'session.closed'
   | 'session.failed'
+  | 'file.downloaded'
   | 'hostkey.pinned'
   | 'hostkey.mismatch'
   | 'hostkey.forgotten'
