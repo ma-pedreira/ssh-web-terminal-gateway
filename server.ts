@@ -4,6 +4,7 @@ import { createServer } from 'node:http'
 import next from 'next'
 import { getEnv } from '#lib/env'
 import { resolveClientAddress } from '#lib/api/client-address'
+import { disableServerTimeout, limitArrival } from '#lib/api/request-deadline'
 import { logger } from '#lib/logger'
 import { closeDb, getDb } from '#lib/db/client'
 import { expiredSessionIds, purgeExpiredSessions } from '#lib/auth/session'
@@ -34,6 +35,7 @@ const header = (value: string | string[] | undefined): string | undefined =>
   Array.isArray(value) ? value[0] : value
 
 const server = createServer((request, response) => {
+  limitArrival(request, response)
   // The routes read the client address from X-Real-IP. It is rewritten here,
   // where the TCP connection is visible, so a client cannot choose it.
   const address = resolveClientAddress(
@@ -58,6 +60,7 @@ const server = createServer((request, response) => {
   })
 })
 
+disableServerTimeout(server)
 attachTerminalGateway(server)
 
 // Periodic cleanup of expired sessions and sign-in attempts.
