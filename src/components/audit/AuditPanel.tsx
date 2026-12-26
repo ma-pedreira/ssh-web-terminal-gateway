@@ -16,7 +16,7 @@ function toneOf(action: AuditAction): Tone {
     return 'amber'
   }
   if (action.startsWith('credential.')) return 'violet'
-  if (action === 'file.downloaded') return 'violet'
+  if (action.startsWith('file.')) return 'violet'
   if (action.startsWith('host.') || action === 'settings.updated') return 'cyan'
   if (action === 'user.login') return 'lime'
   return 'neutral'

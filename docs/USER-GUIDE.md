@@ -185,7 +185,7 @@ characters, such as escape sequences copied from a web page, also asks. In
 the paste box opened by the **Paste** button over HTTP, only control
 characters ask, since the lines are already in front of you.
 
-### Downloading files
+### Downloading and uploading files
 
 **Files**, at the top of the terminal, opens the folders of the remote host.
 It starts in the home folder of the remote user.
@@ -207,10 +207,25 @@ for no password. Things worth knowing:
   `tar czf /tmp/folder.tar.gz folder` and download the result.
 - **You can leave the terminal while it downloads**, but not close the session:
   that cuts it. Signing out cuts it too.
-- Up to four downloads at once per session. Each one is recorded in the
+- Up to four transfers at once per session. Each one is recorded in the
   activity log.
 - The host must have SFTP enabled, which is the norm in OpenSSH. Some routers
   and minimal systems do not offer it, and the window says so.
+
+To **upload**, go to the destination folder and press *Upload here*, or drag
+the files onto the list. You can choose several.
+
+- If a file with that name already exists, it asks before replacing it. The
+  replaced file keeps its permissions, but not its owner if it was another user.
+- The file appears with its name only once it has arrived whole. If the upload
+  is cut or cancelled, whatever was there before is left as it was. If the
+  host itself goes down halfway, a hidden `.ssh-web-….part` file may remain in
+  the folder; it can be deleted.
+- **Uploading does need the window open**: closing it or leaving the terminal
+  cancels it.
+- Whole folders cannot be uploaded: pack them first.
+- Behind a reverse proxy, its own size limit applies (`client_max_body_size`
+  in nginx, 1 MB by default).
 
 ### On a phone or tablet
 

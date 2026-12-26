@@ -121,6 +121,24 @@ export const remotePathSchema = z
   .max(4096, 'The path is too long')
   .refine((value) => !value.includes('\0'), 'The path is not valid')
 
+/**
+ * Where an uploaded file goes. The name comes from the user's computer and is
+ * a single name, never a path: a backslash is one on Windows servers.
+ */
+export const uploadQuerySchema = z.object({
+  path: remotePathSchema.default(''),
+  name: z
+    .string()
+    .min(1, 'The file has no name')
+    .refine((value) => new TextEncoder().encode(value).byteLength <= 255, 'The file name is too long')
+    .refine(
+      (value) => value !== '.' && value !== '..' && !/[/\\\p{Cc}]/u.test(value),
+      'The file name is not valid',
+    ),
+  overwrite: z.enum(['0', '1']).default('0'),
+  check: z.enum(['0', '1']).default('0'),
+})
+
 export const openSessionSchema = z.object({
   alias: aliasSchema,
   cols: z.coerce.number().int().min(20).max(500).default(80),

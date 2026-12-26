@@ -96,6 +96,7 @@ export type AuditAction =
   | 'session.closed'
   | 'session.failed'
   | 'file.downloaded'
+  | 'file.uploaded'
   | 'hostkey.pinned'
   | 'hostkey.mismatch'
   | 'hostkey.forgotten'

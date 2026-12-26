@@ -34,7 +34,7 @@ export class RemoteFileError extends Error {
   }
 }
 
-function translate(error: unknown): RemoteFileError {
+export function translate(error: unknown): RemoteFileError {
   if (error instanceof RemoteFileError) return error
   const { code, message } = error as { code?: unknown; message?: string }
   if (code === NO_SUCH_FILE) return new RemoteFileError('That path does not exist on the host', 404)
@@ -44,13 +44,13 @@ function translate(error: unknown): RemoteFileError {
   return new RemoteFileError(`The host could not complete it: ${message ?? 'unknown error'}`, 502)
 }
 
-function call<T>(start: (done: (error: unknown, value: T) => void) => void): Promise<T> {
+export function call<T>(start: (done: (error: unknown, value: T) => void) => void): Promise<T> {
   return new Promise((resolve, reject) => {
     start((error, value) => (error ? reject(error as Error) : resolve(value)))
   })
 }
 
-function openSftp(client: Client): Promise<SFTPWrapper> {
+export function openSftp(client: Client): Promise<SFTPWrapper> {
   return new Promise((resolve, reject) => {
     let expired = false
     const timer = setTimeout(() => {
@@ -76,7 +76,7 @@ function openSftp(client: Client): Promise<SFTPWrapper> {
 }
 
 /** Runs an operation with a deadline; closing the channel cancels it. */
-async function withDeadline<T>(sftp: SFTPWrapper, work: Promise<T>): Promise<T> {
+export async function withDeadline<T>(sftp: SFTPWrapper, work: Promise<T>): Promise<T> {
   let timer: NodeJS.Timeout | undefined
   const deadline = new Promise<never>((_resolve, reject) => {
     timer = setTimeout(() => {
@@ -92,7 +92,7 @@ async function withDeadline<T>(sftp: SFTPWrapper, work: Promise<T>): Promise<T> 
 }
 
 /** Empty and `~` mean the home folder, which is where SFTP starts. */
-function toSftpPath(path: string): string {
+export function toSftpPath(path: string): string {
   if (path === '' || path === '~' || path === '~/') return '.'
   return path.startsWith('~/') ? `./${path.slice(2)}` : path
 }

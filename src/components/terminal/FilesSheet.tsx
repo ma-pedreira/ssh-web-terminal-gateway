@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, ApiRequestError } from '@/client/api'
 import { formatSize, joinRemote, parentOf } from '@/client/remote-path'
+import { useUploads } from '@/hooks/useUploads'
 import { Button } from '@/components/ui/primitives'
 import { Sheet } from '@/components/terminal/TextSheet'
 import type { RemoteEntry, RemoteListing } from '#types'
@@ -21,7 +22,7 @@ function startDownload(url: string): void {
   link.remove()
 }
 
-/** Folders of the remote host, to download files from them. */
+/** Folders of the remote host, to download files from them and upload to them. */
 export function FilesSheet({
   sessionId,
   autoFocus,
@@ -41,7 +42,12 @@ export function FilesSheet({
   // Only the answer to the last request counts: a slow folder must not
   // replace the one opened after it.
   const latest = useRef(0)
+  // Folder on screen when an upload ends, which may not be where it went.
+  const shown = useRef<string | null>(null)
   const base = `/api/sessions/${encodeURIComponent(sessionId)}/files`
+  const pickerRef = useRef<HTMLInputElement>(null)
+  const [dropping, setDropping] = useState(false)
+  const { progress, upload, cancel } = useUploads(base)
 
   const run = useCallback(async (work: (isCurrent: () => boolean) => Promise<void>) => {
     const ticket = ++latest.current
@@ -79,6 +85,7 @@ export function FilesSheet({
           await fetchFile(next.path, isCurrent)
           return
         }
+        shown.current = next.path
         setListing(next)
         setPath(next.path)
       }),
@@ -99,19 +106,56 @@ export function FilesSheet({
     else void run((isCurrent) => fetchFile(target, isCurrent))
   }
 
+  const send = async (files: readonly File[]): Promise<void> => {
+    if (!listing || progress) return
+    const folder = listing.path
+    setError(null)
+    setNotice(null)
+    const outcome = await upload(folder, files)
+    if (!outcome) return
+    // Refreshed first, because opening a folder clears the messages.
+    const visible = shown.current
+    if (outcome.uploaded.length > 0 && visible === folder) await open(folder)
+    if (outcome.uploaded.length > 0) setNotice(`Uploaded to ${folder}: ${outcome.uploaded.join(', ')}`)
+    if (outcome.errors.length > 0) setError(outcome.errors.join('\n'))
+  }
+
+  const close = (): void => {
+    if (progress && !window.confirm('A file is being uploaded. Close and cancel it?')) return
+    cancel()
+    onClose()
+  }
+
   const parent = listing ? parentOf(listing.path) : null
   const entries = listing?.entries.filter((entry) => hidden || !entry.name.startsWith('.')) ?? []
   const concealed = (listing?.entries.length ?? 0) - entries.length
 
   return (
     <Sheet
-      title="Download files"
-      onClose={onClose}
+      title="Files"
+      onClose={close}
       actions={
-        <label className="flex items-center gap-2 text-[11px] text-ink-dim">
-          <input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} />
-          Hidden files
-        </label>
+        <>
+          <Button disabled={!listing || progress !== null} onClick={() => pickerRef.current?.click()}>
+            Upload here
+          </Button>
+          <input
+            ref={pickerRef}
+            type="file"
+            multiple
+            hidden
+            onChange={(event) => {
+              const files = [...(event.target.files ?? [])]
+              // Emptied so that choosing the same file again counts as a change.
+              event.target.value = ''
+              void send(files)
+            }}
+          />
+          <label className="flex items-center gap-2 text-[11px] text-ink-dim">
+            <input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} />
+            Hidden files
+          </label>
+        </>
       }
     >
       <form
@@ -142,11 +186,45 @@ export function FilesSheet({
       </form>
 
       <div role="status" className="text-[11px]">
-        {error ? <p className="border-b border-hairline bg-rose/5 px-3 py-1.5 text-rose">{error}</p> : null}
+        {error ? <p className="whitespace-pre-line border-b border-hairline bg-rose/5 px-3 py-1.5 text-rose">{error}</p> : null}
         {notice ? <p className="border-b border-hairline bg-lime/5 px-3 py-1.5 text-lime">{notice}</p> : null}
       </div>
 
-      <div className={`min-h-0 flex-1 overflow-y-auto ${busy ? 'opacity-60' : ''}`} aria-busy={busy}>
+      {progress ? (
+        <div className="flex items-center gap-3 border-b border-hairline px-3 py-1.5 text-[11px] text-cyan">
+          <span className="min-w-0 truncate">
+            Uploading {progress.name}
+            {progress.total > 1 ? ` (${progress.index} of ${progress.total})` : ''}
+          </span>
+          <progress className="h-1.5 min-w-16 flex-1 accent-cyan" value={progress.percent} max={100} aria-label="Upload progress" />
+          <span className="shrink-0">{progress.percent}%</span>
+          <Button tone="rose" onClick={cancel}>
+            Cancel
+          </Button>
+        </div>
+      ) : null}
+
+      <div
+        className={`min-h-0 flex-1 overflow-y-auto ${busy ? 'opacity-60' : ''} ${dropping ? 'bg-cyan/10' : ''}`}
+        aria-busy={busy}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes('Files')) return
+          event.preventDefault()
+          setDropping(true)
+        }}
+        onDragLeave={() => setDropping(false)}
+        onDrop={(event) => {
+          event.preventDefault()
+          setDropping(false)
+          // A dropped folder arrives as a file that cannot be read.
+          const items = [...event.dataTransfer.items]
+          const files = items
+            .filter((item) => item.kind === 'file' && !item.webkitGetAsEntry()?.isDirectory)
+            .flatMap((item) => item.getAsFile() ?? [])
+          if (files.length > 0) void send(files)
+          else setError('Folders cannot be uploaded. Pack them in a file first.')
+        }}
+      >
         {listing === null ? (
           busy ? <p className="p-3 text-ink-faint">Reading the folder</p> : null
         ) : entries.length === 0 ? (

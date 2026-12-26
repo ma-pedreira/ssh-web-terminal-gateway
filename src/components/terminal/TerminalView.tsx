@@ -293,7 +293,7 @@ export function TerminalView({
             tone="neutral"
             onClick={() => openSheet({ kind: 'files' })}
             disabled={state !== 'online'}
-            title="Browse and download files from the host"
+            title="Browse, download and upload files on the host"
           >
             Files
           </Button>
