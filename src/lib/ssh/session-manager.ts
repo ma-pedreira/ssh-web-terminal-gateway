@@ -25,6 +25,8 @@ export interface TerminalSink {
 export type SessionEvent =
   | { readonly type: 'status'; readonly status: 'active' | 'suspended' | 'closed' | 'failed' }
   | { readonly type: 'error'; readonly message: string }
+  /** Something to tell the user that does not affect the session. */
+  | { readonly type: 'notice'; readonly message: string }
   | { readonly type: 'exit'; readonly code: number | null }
   /** The server key was unknown and has just been pinned: worth a look. */
   | { readonly type: 'hostkey'; readonly keyType: string; readonly fingerprint: string }
@@ -373,6 +375,12 @@ export function write(db: DatabaseSync, sessionId: string, userId: string, data:
   session.stream.write(data)
   sessions.touchActivity(db, sessionId)
   return true
+}
+
+/** Shows a message in every terminal open on the session. */
+export function notifySession(sessionId: string, userId: string, message: string): void {
+  const session = state.live.get(sessionId)
+  if (session && session.userId === userId) announce(session, { type: 'notice', message })
 }
 
 /** Each one takes a channel, and servers allow about ten per connection. */

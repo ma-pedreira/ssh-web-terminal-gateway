@@ -1,6 +1,7 @@
 import { onSessionsRevoked } from '#lib/auth/revocation'
 import { record } from '#lib/repos/audit'
 import * as manager from '#lib/ssh/session-manager'
+import { openRemoteArchive } from '#lib/ssh/remote-archive'
 import { attachmentHeader, openRemoteDownload } from '#lib/ssh/remote-files'
 import { ApiError, fail, ok } from '#lib/api/respond'
 import { route } from '#lib/api/route'
@@ -12,10 +13,11 @@ interface Params {
 }
 
 /**
- * Sends a file of the remote host to the browser. It is streamed: nothing is
- * written to this server's disk, and a slow browser slows the reading down.
+ * Sends a file of the remote host to the browser, or with `archive=1` a folder
+ * packed as .tar.gz. It is streamed: nothing is written to this server's disk,
+ * and a slow browser slows the reading down.
  *
- * With `check=1` the file is only opened and closed. The browser saves a
+ * With `check=1` it is only opened and closed. The browser saves a
  * download on its own and cannot show why one failed, so the interface asks
  * first.
  */
@@ -29,9 +31,21 @@ export const GET = route<Params>(async (request, { params }) => {
   if (!lease) throw new ApiError('This session is no longer alive on the server', 404)
 
   let stopWatching: () => void = () => undefined
-  const download = await openRemoteDownload(lease.client, path, () => {
+  const open = query.get('archive') === '1' ? openRemoteArchive : openRemoteDownload
+  const download = await open(lease.client, path, (warning) => {
     stopWatching()
     lease.release()
+    if (!warning) return
+    // The browser has already saved the archive as good: the terminal is
+    // where the user can still be told, and the log keeps it.
+    manager.notifySession(sessionId, user.id, warning)
+    record(db, {
+      userId: user.id,
+      action: 'file.downloaded',
+      targetId: sessionId,
+      clientIp,
+      detail: `${lease.hostAlias}: ${warning}`,
+    })
   }).catch((error: unknown) => {
     lease.release()
     throw error
@@ -52,7 +66,7 @@ export const GET = route<Params>(async (request, { params }) => {
       action: 'file.downloaded',
       targetId: sessionId,
       clientIp,
-      detail: `${lease.hostAlias}: ${download.path} (${download.size ?? 'unknown'} bytes)`,
+      detail: `${lease.hostAlias}: ${download.path} (${query.get('archive') === '1' ? 'folder' : `${download.size ?? 'unknown'} bytes`})`,
     })
     return new Response(download.body, {
       headers: {

@@ -111,7 +111,7 @@ function toEntry(name: string, stats: Stats): RemoteEntry {
   })
 }
 
-function baseName(path: string): string {
+export function baseName(path: string): string {
   return path.slice(path.lastIndexOf('/') + 1)
 }
 
@@ -218,7 +218,7 @@ async function readChunk(
 export async function openRemoteDownload(
   client: Client,
   requested: string,
-  onEnd: () => void,
+  onEnd: (warning: string | null) => void,
 ): Promise<RemoteDownload> {
   const sftp = await openSftp(client)
   const file = await withDeadline(sftp, openFile(sftp, requested)).catch((error: unknown) => {
@@ -235,7 +235,7 @@ export async function openRemoteDownload(
     ended = true
     // Closing the channel also releases the remote file handle.
     sftp.end()
-    onEnd()
+    onEnd(null)
   }
 
   const body = new ReadableStream<Uint8Array>({

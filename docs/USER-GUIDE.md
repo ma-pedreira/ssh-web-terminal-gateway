@@ -203,8 +203,14 @@ for no password. Things worth knowing:
 - **It reads with the permissions of the user you connected as**, even if you
   ran `sudo` in the terminal. For a file only root can read, copy it first
   somewhere your user can.
-- **Only files, not whole folders.** For a folder, pack it in the terminal with
-  `tar czf /tmp/folder.tar.gz folder` and download the result.
+- **For a whole folder**, enter it and press *Download folder*. It arrives as
+  `.tar.gz`, packed by the host while it is sent, hidden files included, so it
+  takes no space there. The browser cannot show a percentage, because the final
+  size is not known. The host needs `tar` and a Unix shell; Windows servers are
+  not supported.
+- **If something in the folder cannot be read**, the rest is downloaded and a
+  notice at the top of the terminal says what is missing. It also stays in the
+  activity log, in case the terminal was closed.
 - **You can leave the terminal while it downloads**, but not close the session:
   that cuts it. Signing out cuts it too.
 - Up to four transfers at once per session. Each one is recorded in the

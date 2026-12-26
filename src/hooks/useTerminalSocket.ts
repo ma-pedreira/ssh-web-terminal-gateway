@@ -44,6 +44,7 @@ export function useTerminalSocket({ sessionId, onOutput, onNotice }: Options): A
         const payload = JSON.parse(event.data) as
           | { type: 'status'; status: string }
           | { type: 'error'; message: string }
+          | { type: 'notice'; message: string }
           | { type: 'exit'; code: number | null }
           | { type: 'hostkey'; keyType: string; fingerprint: string }
 
@@ -51,6 +52,8 @@ export function useTerminalSocket({ sessionId, onOutput, onNotice }: Options): A
           setState(payload.status === 'active' ? 'online' : 'suspended')
         } else if (payload.type === 'error') {
           setState('error')
+          onNotice(payload.message)
+        } else if (payload.type === 'notice') {
           onNotice(payload.message)
         } else if (payload.type === 'hostkey') {
           onNotice(

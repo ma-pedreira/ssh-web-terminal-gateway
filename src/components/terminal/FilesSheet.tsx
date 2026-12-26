@@ -65,8 +65,8 @@ export function FilesSheet({
   }, [])
 
   const fetchFile = useCallback(
-    async (target: string, isCurrent: () => boolean) => {
-      const url = `${base}/download?path=${encodeURIComponent(target)}`
+    async (target: string, isCurrent: () => boolean, folder = false) => {
+      const url = `${base}/download?path=${encodeURIComponent(target)}${folder ? '&archive=1' : ''}`
       // Asked first because a download that fails cannot explain why.
       const { name } = await api<{ name: string }>(`${url}&check=1`)
       if (!isCurrent()) return
@@ -151,6 +151,14 @@ export function FilesSheet({
               void send(files)
             }}
           />
+          <Button
+            tone="neutral"
+            disabled={parent === null || busy}
+            onClick={() => listing && void run((isCurrent) => fetchFile(listing.path, isCurrent, true))}
+            title="Download the folder on screen as .tar.gz"
+          >
+            Download folder
+          </Button>
           <label className="flex items-center gap-2 text-[11px] text-ink-dim">
             <input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} />
             Hidden files
